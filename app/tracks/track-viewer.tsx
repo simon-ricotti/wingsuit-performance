@@ -126,7 +126,7 @@ export function TrackViewer() {
           {items.length > 0 && (
             <>
               <h2>Replay</h2>
-              <ReplayView key={items.map((it) => it.jump.pilotId).join() + task + (ref ? `${ref.lat},${ref.lon}` : '')} items={items} task={task} cfg={cfg} altFt={false} />
+              <ReplayView key={items.map((it) => it.jump.pilotId).join() + task + (ref ? `${ref.lat},${ref.lon}` : '')} items={items} task={task} cfg={cfg} altFt={false} toDeploy />
             </>
           )}
 

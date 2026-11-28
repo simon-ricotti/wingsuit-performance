@@ -26,7 +26,7 @@ function loadThree(): Promise<void> {
   });
 }
 
-export function ReplayView({ items, task, cfg, altFt }: { items: ReplayItem[]; task: Task; cfg: ScoreConfig; altFt: boolean }) {
+export function ReplayView({ items, task, cfg, altFt, toDeploy = false }: { items: ReplayItem[]; task: Task; cfg: ScoreConfig; altFt: boolean; toDeploy?: boolean }) {
   // If the GPS did not record the exit or the window entry (signal lost in the plane), the track starts after them and
   // the replay could not place that flyer: it shows still at its first recorded point until the data starts.
   const tracks = useMemo(() => items.map((it) => {
@@ -58,7 +58,7 @@ export function ReplayView({ items, task, cfg, altFt }: { items: ReplayItem[]; t
       S: {
         replayItems: async () => ({
           items: items.map((it, i) => ({ jump: it.jump, pts: pts[i], name: it.name, color: it.color, ref: it.ref })).filter((it) => !off[it.jump.pilotId]),
-          task, cfg, sync, plan, speed, cam, altFt,
+          task, cfg, sync, plan, speed, cam, altFt, toDeploy,
         }),
       },
     };
@@ -71,7 +71,7 @@ export function ReplayView({ items, task, cfg, altFt }: { items: ReplayItem[]; t
     return () => { cancelled = true; w.Replay?.stop(); };
     // speed and cam are applied live below, without rebuilding.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, pts, off, sync, plan, task, cfg, altFt]);
+  }, [items, pts, off, sync, plan, task, cfg, altFt, toDeploy]);
 
   // When the playback reaches the end, the board shows "Gana …": celebrate it once per arrival.
   const [won, setWon] = useState<{ text: string; color: string } | null>(null);

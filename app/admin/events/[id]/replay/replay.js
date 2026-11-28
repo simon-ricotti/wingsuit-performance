@@ -1,5 +1,6 @@
 /* Replay: reproduce y superpone los saltos de una tanda. */
-// Copy of legacy/src/replay.js: the lane label shows the event's lane width instead of a fixed 600 m.
+// Copy of legacy/src/replay.js: the lane label shows the event's lane width instead of a fixed 600 m;
+// with toDeploy (loose tracks) and synced by exit, each flyer plays until the estimated deployment instead of the window end.
 (function () {
   'use strict';
   var W = window.WSP, A = null;
@@ -20,7 +21,7 @@
   }
 
   function build(data) {
-    R.altK = data.altFt ? 1 / 0.3048 : 1; R.altU = data.altFt ? 'ft' : 'm'; R.task = data.task; R.cfg = data.cfg; R.sync = data.sync; R.plan = data.plan; R.speed = data.speed;
+    R.altK = data.altFt ? 1 / 0.3048 : 1; R.altU = data.altFt ? 'ft' : 'm'; R.task = data.task; R.cfg = data.cfg; R.sync = data.sync; R.toDeploy = !!data.toDeploy; R.plan = data.plan; R.speed = data.speed;
     var common0 = Infinity, first = data.items[0];
     data.items.forEach(function (it) { if (it.jump.tTop < common0) common0 = it.jump.tTop; });
     var commonPr = null;
@@ -50,7 +51,7 @@
       }
       var lead = R.sync === 'exit' ? j.tExit - 2 : j.tTop - 8;
       out.s = Math.max(out.tr[0], lead - sync0);
-      out.e = Math.min(out.tr[out.tr.length - 1], j.tBot + 4 - sync0);
+      out.e = Math.min(out.tr[out.tr.length - 1], (R.toDeploy && R.sync === 'exit' && j.tDeploy ? j.tDeploy + 2 : j.tBot + 4) - sync0);
       if (R.plan === 'real' && it.ref && commonPr) {
         var st = W.pointAtTime(pts, j.tVal);
         if (st) { out.laneA = commonPr(st.lat, st.lon); out.laneB = commonPr(it.ref.lat, it.ref.lon); }
