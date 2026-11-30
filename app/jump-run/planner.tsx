@@ -3,7 +3,7 @@
 // and upwind of the landing area; 5.5.4: at least 600 m between exits, announced as seconds between exits.
 // The last plan stays in this browser so the event settings can bring it in.
 import { useEffect, useMemo, useState } from 'react';
-import { projector, type RefPoint } from '@/lib/engine';
+import { projector, type RefPoint, type Task } from '@/lib/engine';
 import type { JumpRun } from '@/lib/data/rows';
 import { SatMap } from '@/app/ui/sat-map';
 
@@ -29,13 +29,48 @@ function segDist(p1: XY, p2: XY, q1: XY, q2: XY) {
 }
 const deg = (d: number) => `${String(Math.round(((d % 360) + 360) % 360) || 360).padStart(3, '0')}°`;
 
-interface Inputs { windFrom: string; windKt: string; tasKt: string; exits: string; gap: string; glide: string; upwind: string; lane: string; side: 1 | -1 }
-// Upwind distance from the glide: from the exit to the window (2500 m) the flyer dives to build speed (counted as
-// no distance), then glides (horizontal / height, ~2.5) down to the opening (~3500 ft): 2.5 × 1433 m ≈ 3600 m.
-const WINDOW_TOP = 2500, OPEN_M = 3500 * 0.3048;
-const upwindOf = (glide: string) => { const g = n(glide); return isFinite(g) && g > 0 ? String(Math.round((g * (WINDOW_TOP - OPEN_M)) / 100) * 100) : ''; };
-const DEFAULTS: Inputs = { windFrom: '90', windKt: '15', tasKt: '80', exits: '6', gap: '600', glide: '2,5', upwind: upwindOf('2,5'), lane: '600', side: 1 };
-const OLD_DEFAULTS = ['1500', '5500']; // earlier defaults (too far): move saved plans to the new one
+type Level = 'AVA' | 'INTER' | 'PRO';
+interface Inputs { windFrom: string; windKt: string; tasKt: string; exits: string; gap: string; task: Task; level: Level; exitM: string; openFt: string; upwind: string; lane: string; side: 1 | -1 }
+
+// How far a flyer goes from exit to opening, by task and level (a reference, not a rule). Medians per leg:
+// g1 = glide exit → window (2500 m), win = metres over the 2500 → 1500 m window, g3 = glide window end → opening;
+// v1, v3 = vertical speed (m/s) outside the window and tw = seconds in the window, for the wind drift.
+// PRO = top third and INTER = middle third of each task at the 2025 World Cup (Skyderby, 330 jumps);
+// AVA = training jumps at AVA in Nov 2026 (few; time estimated from distance, there was no time jump).
+const LEG: Record<Level, Record<Task, { g1: number; win: number; g3: number; v1: number; tw: number; v3: number }>> = {
+  PRO: {
+    distance: { g1: 0.76, win: 4050, g3: 2.48, v1: 54, tw: 90, v3: 15 },
+    time: { g1: 0.79, win: 3800, g3: 2.19, v1: 53, tw: 96, v3: 17 },
+    speed: { g1: 0.58, win: 1550, g3: 4.24, v1: 61, tw: 20, v3: 13 },
+  },
+  INTER: {
+    distance: { g1: 0.84, win: 3500, g3: 2.45, v1: 52, tw: 76, v3: 16 },
+    time: { g1: 0.85, win: 3100, g3: 2.1, v1: 51, tw: 85, v3: 17 },
+    speed: { g1: 0.66, win: 1500, g3: 3.66, v1: 57, tw: 22, v3: 15 },
+  },
+  AVA: {
+    distance: { g1: 1, win: 1650, g3: 1.4, v1: 27, tw: 48, v3: 25 },
+    time: { g1: 1, win: 1450, g3: 1.4, v1: 27, tw: 55, v3: 25 },
+    speed: { g1: 1, win: 1450, g3: 1.6, v1: 32, tw: 31, v3: 27 },
+  },
+};
+const TASK_ES: Record<Task, string> = { distance: 'Distancia', time: 'Tiempo', speed: 'Velocidad' };
+const WINDOW_TOP = 2500, WINDOW_BOTTOM = 1500;
+/** Ground distance exit → opening: still air by legs, plus the wind (from the exit altitude, all the way: flyers head downwind to the landing). */
+function estimate(x: Inputs) {
+  const p = LEG[x.level][x.task], exitM = n(x.exitM), openM = n(x.openFt) * 0.3048, w = n(x.windKt) * KT;
+  if (![exitM, openM, w].every(isFinite) || exitM <= WINDOW_TOP || openM >= WINDOW_BOTTOM) return null;
+  const d1 = exitM - WINDOW_TOP, d3 = WINDOW_BOTTOM - openM;
+  const still = p.g1 * d1 + p.win + p.g3 * d3, secs = d1 / p.v1 + p.tw + d3 / p.v3;
+  return { still, secs, drift: w * secs, total: still + w * secs };
+}
+const upwindOf = (x: Inputs) => { const e = estimate(x); return e ? String(Math.round(e.total / 100) * 100) : ''; };
+const BASE: Inputs = { windFrom: '90', windKt: '15', tasKt: '80', exits: '6', gap: '600', task: 'distance', level: 'AVA', exitM: '3300', openFt: '3500', upwind: '', lane: '600', side: 1 };
+const DEFAULTS: Inputs = { ...BASE, upwind: upwindOf(BASE) };
+const OLD_DEFAULTS = ['1500', '5500', '3600']; // earlier defaults: move saved plans to the new estimate
+// Changing any of these recomputes the upwind distance (it can still be adjusted by hand afterwards).
+const AUTO: (keyof Inputs)[] = ['task', 'level', 'exitM', 'openFt', 'windKt'];
+const auto = (prev: Inputs, next: Inputs) => ({ ...next, upwind: upwindOf(next) || prev.upwind });
 
 interface Hour { time: string; w700: [number, number]; w850: [number, number]; w10: [number, number]; gust: number }
 
@@ -47,7 +82,8 @@ export function Planner() {
   const [wx, setWx] = useState<'idle' | 'loading' | 'error'>('idle');
   const [loaded, setLoaded] = useState(false);
   const [copied, setCopied] = useState(false);
-  const set = (k: keyof Inputs, v: string) => setInp((x) => ({ ...x, [k]: v }));
+  const set = (k: keyof Inputs, v: string) => setInp((x) => (AUTO.includes(k) ? auto(x, { ...x, [k]: v }) : { ...x, [k]: v }));
+  const est = estimate(inp);
 
   // Per-viewer convenience: restore the last plan (may be unavailable in private windows).
   useEffect(() => {
@@ -119,7 +155,7 @@ export function Planner() {
     } catch { setWx('error'); }
   }
 
-  const pickHour = (h: Hour) => setInp((x) => ({ ...x, windFrom: String(Math.round(h.w700[0])), windKt: String(Math.round(h.w700[1])) }));
+  const pickHour = (h: Hour) => setInp((x) => auto(x, { ...x, windFrom: String(Math.round(h.w700[0])), windKt: String(Math.round(h.w700[1])) }));
   const wind = ([d, s]: [number, number]) => `${deg(d)} ${Math.round(s)} kt`;
   const field = (k: keyof Inputs, label: string, unit: string) => (
     <label className="field">{label} ({unit})
@@ -161,13 +197,33 @@ export function Planner() {
         {field('tasKt', 'Velocidad del avión en la pasada', 'kt')}
         {field('exits', 'Salidas en la pasada', 'pilotos')}
         {field('gap', 'Separación entre salidas, mínimo 600', 'm')}
-        <label className="field">Planeo en la ventana (distancia / altura)
-          <input inputMode="decimal" value={inp.glide} onChange={(e) => { const glide = e.target.value; setInp((x) => ({ ...x, glide, upwind: upwindOf(glide) || x.upwind })); }} />
-        </label>
-        {field('upwind', 'Centro de la pasada a barlovento del aterrizaje', 'm')}
         {field('lane', 'Ancho del carril', 'm')}
       </div>
-      <p className="sub small">La distancia a barlovento sale del planeo: de la salida a la ventana (2500 m) se pica para tomar velocidad y casi no se avanza; desde ahí se planea hasta la apertura (~3500 ft). Con 2,5 da {upwindOf('2,5')} m. Al cambiar el planeo se recalcula; también la podés ajustar a mano.</p>
+
+      <h2>Cuánto se recorre</h2>
+      <div className="grid">
+        <label className="field">Tarea
+          <select value={inp.task} onChange={(e) => set('task', e.target.value)}>
+            {(['distance', 'time', 'speed'] as Task[]).map((t) => <option key={t} value={t}>{TASK_ES[t]}</option>)}
+          </select>
+        </label>
+        <label className="field">Nivel
+          <select value={inp.level} onChange={(e) => set('level', e.target.value)}>
+            <option value="AVA">AVA (nuestros saltos)</option><option value="INTER">INTER (mitad de tabla de la Copa)</option><option value="PRO">PRO (arriba de la Copa)</option>
+          </select>
+        </label>
+        {field('exitM', 'Altura de salida, FAI 3200 a 3353', 'm')}
+        {field('openFt', 'Altura de apertura', 'ft')}
+        {field('upwind', 'Centro de la pasada a barlovento del aterrizaje', 'm')}
+      </div>
+      {est ? (
+        <p className="sub small">
+          Recorrido estimado de la salida a la apertura: <b>{(est.still / 1000).toFixed(1).replace('.', ',')} km</b> sin viento
+          + <b>{(est.drift / 1000).toFixed(1).replace('.', ',')} km</b> de viento ({inp.windKt} kt durante ~{Math.round(est.secs)} s de caída libre)
+          = <b>{(est.total / 1000).toFixed(1).replace('.', ',')} km</b>. Así se abre a la altura del aterrizaje; la distancia a barlovento se recalcula al cambiar la tarea, el nivel, las alturas o el viento, y la podés ajustar a mano.
+          Es una referencia: sale de las medianas de la Copa del Mundo 2025 (PRO: el tercio de arriba de cada tarea; INTER: el del medio) y de los saltos de entrenamiento en AVA (pocos; tiempo, estimado). El viento se toma el de la altura de salida en todo el salto, así que abajo suele sobrar un poco.
+        </p>
+      ) : <p className="error" role="alert">Revisá las alturas: la salida tiene que estar arriba de 2500 m y la apertura debajo de 1500 m (4921 ft).</p>}
       {n(inp.gap) < 600 && <p className="error" role="alert">La FAI pide al menos 600 m entre salidas (5.5.4).</p>}
       <div className="seg" role="group" aria-label="Sentido de la pasada">
         {([1, -1] as const).map((s) => (
