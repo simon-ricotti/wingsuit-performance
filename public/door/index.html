@@ -106,6 +106,7 @@
   .ias { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 10px; }
   .ias button { border-radius: 18px; border: 2px solid #555; background: #2a2a2a; color: #fff; font-size: clamp(2rem, 11vw, 3.4rem); font-weight: 900; font-variant-numeric: tabular-nums; }
   .ias button:active { background: var(--brand); }
+  .ias button small { display: block; font-size: .35em; font-weight: 700; color: var(--muted); }
   .ias .dunno { font-size: clamp(1.3rem, 6vw, 2rem); background: #333; }
   #wIasNo { font-size: clamp(1.6rem, 8vw, 2.4rem); background: #1a1a1a; color: var(--muted); }
   #wList td small { display: block; font-size: .75rem; color: var(--muted); font-weight: 600; }
@@ -211,9 +212,9 @@
     <div id="wIas" hidden>
       <p class="iasq">IAS fija (mph)</p>
       <div class="ias">
-        <button type="button" data-ias="100">100</button><button type="button" data-ias="105">105</button><button type="button" data-ias="110">110</button>
-        <button type="button" data-ias="115">115</button><button type="button" data-ias="120">120</button><button type="button" data-ias="125">125</button>
-        <button type="button" data-ias="130">130</button><button type="button" data-ias="" class="dunno">No sé</button><button type="button" id="wIasNo">✕</button>
+        <button type="button" data-ias="100">100<small>mph</small></button><button type="button" data-ias="105">105<small>mph</small></button><button type="button" data-ias="110">110<small>mph</small></button>
+        <button type="button" data-ias="115">115<small>mph</small></button><button type="button" data-ias="120">120<small>mph</small></button><button type="button" data-ias="125">125<small>mph</small></button>
+        <button type="button" data-ias="130">130<small>mph</small></button><button type="button" data-ias="" class="dunno">No sé</button><button type="button" id="wIasNo">✕</button>
       </div>
     </div>
     <button class="btn" id="wStop" type="button" hidden>Terminar la medición</button>
@@ -528,11 +529,11 @@
     }
     $('wNow').innerHTML =
       '<span class="' + (gpsOn ? 'ok' : 'off') + '">' + ICON.gps + '</span>'
-      + '<span class="' + (real != null ? 'ok' : '') + '">' + ICON.plane + (real != null ? kt(real) : '–') + '</span>'
+      + '<span class="' + (real != null ? 'ok' : '') + '">' + ICON.plane + (real != null ? kt(real) + ' kt' : '– kt') + '</span>'
       + '<span>' + (altNow != null ? ftTxt(altNow) + ' ft' : '– ft') + '</span>'
       + (meas ? '' : '<span>↻ ' + Math.min(360, Math.round(Math.abs(turnAcc))) + '°</span>');
-    $('wList').innerHTML = winds.length < 2 ? '' : '<table><thead><tr><th>Altura</th><th>Viene de</th><th>kt</th></tr></thead><tbody>'
-      + winds.slice(0, -1).reverse().map((x) => '<tr class="' + (x.ok ? '' : 'doubt') + '"><td>' + altTxt(x) + '<small>' + (x.how || 'giro') + '</small></td><td>' + mini(x.from) + deg3(x.from) + '</td><td>' + x.kt + '</td></tr>').join('')
+    $('wList').innerHTML = winds.length < 2 ? '' : '<table><thead><tr><th>Altura</th><th>Viene de</th><th>Viento</th></tr></thead><tbody>'
+      + winds.slice(0, -1).reverse().map((x) => '<tr class="' + (x.ok ? '' : 'doubt') + '"><td>' + altTxt(x) + '<small>' + (x.how || 'giro') + '</small></td><td>' + mini(x.from) + deg3(x.from) + '</td><td>' + x.kt + ' kt</td></tr>').join('')
       + '</tbody></table>';
   }
 
@@ -708,7 +709,7 @@
     const now = Date.now(), gs = groundSpeed(), last = exits[exits.length - 1];
     const gpsOn = !!pos && !gpsErr && now - posAt < POS_FRESH;
     const real = realSpeed(), shown = real != null ? kt(real) : cfg.gs;
-    const speed = chip('plane', shown, 'Ground speed ' + shown + ' kt' + (real != null ? ' (GPS)' : ' (cargado)'), real != null ? 'ok' : '')
+    const speed = chip('plane', shown + ' kt', 'Ground speed ' + shown + ' kt' + (real != null ? ' (GPS)' : ' (cargado)'), real != null ? 'ok' : '')
       + chip('gps', '', gpsOn ? 'GPS activo' : 'Sin GPS', gpsOn ? 'ok' : 'off');
     ready = false;
     $('label').innerHTML = ICON.jumper + (exits.length + 1);

@@ -1,7 +1,7 @@
 'use client';
 // Loose tracks, outside any event: everything runs in the browser with the same engine (nothing is uploaded).
 // To keep a jump in the pilot's history and the ranking, it is uploaded to an open free event from /account.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ScoreResult } from '@/lib/engine';
 import Link from 'next/link';
 import * as engine from '@/lib/engine';
@@ -15,6 +15,7 @@ import { FlightAnalysis } from './flight-analysis';
 // Colors of the replay (one per track).
 const COLORS = ['#d9480f', '#0b7f86', '#6f42c1', '#2f6fde', '#c2255c', '#5c7c00', '#a15c00', '#0f7a52', '#7a4b2a', '#495867'];
 const MAX_FILES = 10;
+const HIDE_KEY = 'tracks.hideResults';
 const num = (v: unknown) => (typeof v === 'number' ? v : null);
 
 interface Loaded { id: string; name: string; device: string; pts: TrackPoint[] | null; error?: string }
@@ -26,6 +27,12 @@ export function TrackViewer() {
   const [task, setTask] = useState<Task>('distance');
   const [ref, setRef] = useState<RefPoint | null>(null);
   const [reading, setReading] = useState(false);
+  // No spoilers: results stay hidden until the replay reaches the end (the choice is remembered in this browser).
+  const [hideRes, setHideRes] = useState(true);
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => { try { if (localStorage.getItem(HIDE_KEY) === '0') setHideRes(false); } catch {} }, []);
+  const toggleHide = (on: boolean) => { setHideRes(on); try { localStorage.setItem(HIDE_KEY, on ? '1' : '0'); } catch {} };
+  const hidden = hideRes && !revealed;
 
   async function add(list: FileList | null) {
     if (!list?.length) return;
@@ -39,6 +46,7 @@ export function TrackViewer() {
       }
     }));
     setFiles((cur) => [...cur, ...next].slice(-MAX_FILES));
+    setRevealed(false);
     setReading(false);
   }
 
@@ -91,6 +99,7 @@ export function TrackViewer() {
             </select>
           </label>
         </div>
+        <label className="chk"><input type="checkbox" checked={hideRes} onChange={(e) => toggleHide(e.target.checked)} />Ocultar los resultados hasta que termine el replay (para no saber quién ganó antes de verlo)</label>
         <p className="sub small">La ventana es la de la FAI: de {DEFAULT_CFG.top} a {DEFAULT_CFG.bottom} m sobre la elevación del DZ (2.2). AVA está a 26 m. Los archivos no se suben: se leen y se puntúan en este navegador.</p>
         {reading && <p className="sub small" role="status">Leyendo…</p>}
       </div>
@@ -98,7 +107,7 @@ export function TrackViewer() {
       {files.length > 0 && (
         <>
           <h2>Sobre el terreno</h2>
-          <SatMap tracks={mapTracks} refs={ref ? [ref] : []} onRefsChange={(r) => { const last = r[r.length - 1]; setRef(last ? { ...last, name: 'Punto de referencia' } : null); }} laneWidth={cfg.laneWidth} />
+          <SatMap tracks={hidden ? [] : mapTracks} refs={ref ? [ref] : []} onRefsChange={(r) => { const last = r[r.length - 1]; setRef(last ? { ...last, name: 'Punto de referencia' } : null); }} laneWidth={cfg.laneWidth} />
           <div className="row">
             <p className="sub small" style={{ margin: 0 }}>{ref
               ? `Con un punto de referencia se mide el carril de cada salto (${cfg.laneWidth} m de ancho), como en competencia (2.2, 5.6.2).`
@@ -106,27 +115,31 @@ export function TrackViewer() {
             {ref && <button type="button" className="secondary" onClick={() => setRef(null)}>Quitar el punto</button>}
           </div>
 
-          <h2>Métricas</h2>
+          <div className="row spread">
+            <h2 style={{ margin: 0 }}>Métricas</h2>
+            {hidden && <button type="button" className="secondary" onClick={() => setRevealed(true)}>Mostrar los resultados</button>}
+          </div>
+          {hidden && <p className="sub small" style={{ margin: 0 }}>Ocultos hasta que termine el replay. En el mapa de arriba tampoco se ven los tracks, pero se puede poner el punto.</p>}
           {scored.map((x) => (
             <section key={x.f.id} className="card stack">
               <div className="row spread">
                 <h3 style={{ margin: 0 }}><span className="chk" style={{ '--c': COLORS[x.i % COLORS.length], minHeight: 0 } as React.CSSProperties}><i aria-hidden="true" />{x.f.name}</span></h3>
                 <button type="button" className="secondary" onClick={() => setFiles(files.filter((f) => f.id !== x.f.id))}>Quitar</button>
               </div>
-              {'jump' in x && x.jump ? (
+              {'jump' in x && x.jump ? (hidden ? null : (
                 <>
                   <JumpResult jump={x.jump} units="m" exitMin={cfg.exitMin} exitMax={cfg.exitMax} pilotName={() => ''} />
                   {ok.length > 1 && <p className="sub small" style={{ margin: 0 }}>{TASK_LABEL[task]}: {engine.es(+(x.jump._points ?? 0).toFixed(1))} % del mejor de los cargados.</p>}
                   <Extra pts={x.trimmed!} sc={x.sc!} elev={cfg.elev} />
                 </>
-              ) : <p className="error">{x.error}</p>}
+              )) : <p className="error">{x.error}</p>}
             </section>
           ))}
 
           {items.length > 0 && (
             <>
               <h2>Replay</h2>
-              <ReplayView key={items.map((it) => it.jump.pilotId).join() + task + (ref ? `${ref.lat},${ref.lon}` : '')} items={items} task={task} cfg={cfg} altFt={false} toDeploy />
+              <ReplayView key={items.map((it) => it.jump.pilotId).join() + task + (ref ? `${ref.lat},${ref.lon}` : '')} items={items} task={task} cfg={cfg} altFt={false} toDeploy spoiler={hidden} onEnd={() => setRevealed(true)} />
             </>
           )}
 

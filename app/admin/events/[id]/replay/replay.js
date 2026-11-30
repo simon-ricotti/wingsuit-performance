@@ -1,5 +1,6 @@
 /* Replay: reproduce y superpone los saltos de una tanda. */
 // Copy of legacy/src/replay.js: the lane label shows the event's lane width instead of a fixed 600 m;
+// noGhost hides the faint full paths (results hidden until the end);
 // with toDeploy (loose tracks) and synced by exit, each flyer plays until the estimated deployment instead of the window end.
 (function () {
   'use strict';
@@ -21,7 +22,7 @@
   }
 
   function build(data) {
-    R.altK = data.altFt ? 1 / 0.3048 : 1; R.altU = data.altFt ? 'ft' : 'm'; R.task = data.task; R.cfg = data.cfg; R.sync = data.sync; R.toDeploy = !!data.toDeploy; R.plan = data.plan; R.speed = data.speed;
+    R.altK = data.altFt ? 1 / 0.3048 : 1; R.altU = data.altFt ? 'ft' : 'm'; R.task = data.task; R.cfg = data.cfg; R.sync = data.sync; R.toDeploy = !!data.toDeploy; R.noGhost = !!data.noGhost; R.plan = data.plan; R.speed = data.speed;
     var common0 = Infinity, first = data.items[0];
     data.items.forEach(function (it) { if (it.jump.tTop < common0) common0 = it.jump.tTop; });
     var commonPr = null;
@@ -123,7 +124,7 @@
     R.items.forEach(function (it) {
       var xv = R.task === 'time' ? it.tr : it.d, cur = sample(it, R.t), n = it.tr.length, i;
       c.strokeStyle = it.color; c.lineJoin = 'round';
-      c.globalAlpha = 0.22; c.lineWidth = 1.5; c.beginPath();
+      c.globalAlpha = R.noGhost ? 0 : 0.22; c.lineWidth = 1.5; c.beginPath();
       for (i = 0; i < n; i++) { if (it.tr[i] < it.s || it.tr[i] > it.e) continue; c.lineTo(X(xv[i]), Y(it.agl[i])); }
       c.stroke();
       c.globalAlpha = 1; c.lineWidth = 2.6; c.beginPath();
@@ -173,7 +174,7 @@
     }
     R.items.forEach(function (it) {
       var n = it.tr.length, i, v, cur = sample(it, R.t);
-      c.strokeStyle = it.color; c.lineJoin = 'round'; c.globalAlpha = 0.22; c.lineWidth = 1.5; c.beginPath();
+      c.strokeStyle = it.color; c.lineJoin = 'round'; c.globalAlpha = R.noGhost ? 0 : 0.22; c.lineWidth = 1.5; c.beginPath();
       for (i = 0; i < n; i++) { if (it.tr[i] < it.s || it.tr[i] > it.e) continue; v = P(it.px[i], it.py[i]); c.lineTo(v[0], v[1]); }
       c.stroke(); c.globalAlpha = 1; c.lineWidth = 2.6; c.beginPath();
       for (i = 0; i < n && it.tr[i] <= R.t; i++) { if (it.tr[i] < it.s) continue; v = P(it.px[i], it.py[i]); c.lineTo(v[0], v[1]); }

@@ -96,7 +96,7 @@
     }
     // planos de la ventana de competencia
     [R.cfg.top, R.cfg.bottom].forEach(function (alt) {
-      // Copy of legacy/src/replay3d.js: the planes span every flyer, not only the lane (someone off the lane was outside them).
+      // Copy of legacy/src/replay3d.js: the planes span every flyer, not only the lane (someone off the lane was outside them). R.noGhost hides the faint full paths.
       var pl = band(gx0, gx1, -gf0, -gf1, alt, 0x7fd8de, 0.11); V.root.add(pl);
       var eg = new THREE.LineSegments(new THREE.EdgesGeometry(pl.geometry), new THREE.LineBasicMaterial({ color: 0x7fd8de, transparent: true, opacity: 0.55 }));
       eg.rotation.copy(pl.rotation); eg.position.copy(pl.position); V.root.add(eg);
@@ -113,7 +113,7 @@
       if (pts.length < 2) return;
       var curve = new THREE.CatmullRomCurve3(pts), segs = Math.min(1200, pts.length * 2);
       var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 5, 6, false), new THREE.MeshBasicMaterial({ color: col }));
-      var ghost = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.28 }));
+      var ghost = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: R.noGhost ? 0 : 0.28 }));
       var body = new THREE.Mesh(suit, new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.35 }));
       var drop = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, -1, 0)]), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.45 }));
       V.root.add(ghost); V.root.add(tube); V.root.add(body); V.root.add(drop);

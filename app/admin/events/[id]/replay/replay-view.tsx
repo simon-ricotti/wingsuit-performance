@@ -1,7 +1,7 @@
 'use client';
 // Replay of a pass: legacy/src/replay.js (2D views and live board) and a copy of replay3d.js (three.js r128, window planes as wide as every flyer)
 // mounted as they are. They read the engine from window.WSP and their data from window.WSApp.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as engine from '@/lib/engine';
 import type { JumpRecord, PackedTrack, RefPoint, ScoreConfig, Task } from '@/lib/engine';
 import { TASK_UNIT } from '@/lib/jumps/score';
@@ -26,7 +26,13 @@ function loadThree(): Promise<void> {
   });
 }
 
-export function ReplayView({ items, task, cfg, altFt, toDeploy = false }: { items: ReplayItem[]; task: Task; cfg: ScoreConfig; altFt: boolean; toDeploy?: boolean }) {
+/** spoiler: hide the faint full paths and the map until the playback reaches the end (onEnd is called then). */
+export function ReplayView({ items, task, cfg, altFt, toDeploy = false, spoiler = false, onEnd }: {
+  items: ReplayItem[]; task: Task; cfg: ScoreConfig; altFt: boolean; toDeploy?: boolean; spoiler?: boolean; onEnd?: () => void;
+}) {
+  // Read when the replay is built, not a dependency: revealing at the end must not restart the playback.
+  const noGhost = useRef(spoiler), endRef = useRef(onEnd);
+  useEffect(() => { noGhost.current = spoiler; endRef.current = onEnd; });
   // If the GPS did not record the exit or the window entry (signal lost in the plane), the track starts after them and
   // the replay could not place that flyer: it shows still at its first recorded point until the data starts.
   const tracks = useMemo(() => items.map((it) => {
@@ -58,7 +64,7 @@ export function ReplayView({ items, task, cfg, altFt, toDeploy = false }: { item
       S: {
         replayItems: async () => ({
           items: items.map((it, i) => ({ jump: it.jump, pts: pts[i], name: it.name, color: it.color, ref: it.ref })).filter((it) => !off[it.jump.pilotId]),
-          task, cfg, sync, plan, speed, cam, altFt, toDeploy,
+          task, cfg, sync, plan, speed, cam, altFt, toDeploy, noGhost: noGhost.current,
         }),
       },
     };
@@ -87,6 +93,7 @@ export function ReplayView({ items, task, cfg, altFt, toDeploy = false }: { item
       shown = true;
       const first = board.querySelector<HTMLElement>('.lb');
       setWon({ text: w.textContent ?? '', color: first?.style.getPropertyValue('--c') || 'var(--brand)' });
+      endRef.current?.();
     });
     mo.observe(board, { childList: true });
     return () => mo.disconnect();
@@ -152,11 +159,13 @@ export function ReplayView({ items, task, cfg, altFt, toDeploy = false }: { item
         <canvas id="cvProfile" aria-label="Perfil del vuelo" />
         <canvas id="cvPlan" aria-label="Vista desde arriba" />
       </div>
+      {spoiler ? <p className="sub small">El mapa con los tracks completos aparece cuando termina el replay.</p> : <>
       <h3>Sobre el terreno</h3>
       <SatMap tracks={mapTracks} refs={[...new Map(items.filter((it) => it.ref).map((it) => [`${it.ref!.lat},${it.ref!.lon}`, it.ref!])).values()]} laneWidth={cfg.laneWidth} height={480} />
       <p className="sub small">{items.some((it) => it.ref)
         ? `Cada color es un piloto (la ventana, más gruesa). Franjas de su carril: ${cfg.laneWidth} m (celeste), −10 % (amarilla), −20 % (naranja) y −50 % (roja), FAI 5.6.2.`
         : 'Sin puntos de referencia asignados no hay carriles para mostrar: se ven solo los tracks.'}</p>
+      </>}
     </div>
   );
 }
