@@ -33,7 +33,7 @@
   <a class="back" href="index.html">← Volver al reloj</a>
   <h1>Ayuda del reloj</h1>
   <nav>
-    <a href="#instalar">Instalar</a><a href="#config">Configurar</a><a href="#standby">Stand by</a><a href="#pasada">Pasada</a><a href="#viento">Viento</a><a href="#problemas">Problemas</a>
+    <a href="#instalar">Instalar</a><a href="#config">Configurar</a><a href="#standby">Stand by</a><a href="#pasada">Pasada</a><a href="#registro">Registro</a><a href="#viento">Viento</a><a href="#problemas">Problemas</a>
   </nav>
 
   <div class="flow"><span>Configurar</span><i>→ OK →</i><span>Stand by</span><i>→</i><span>Iniciar jump run</span><i>→ mantener →</i><span>Stand by</span></div>
@@ -54,21 +54,35 @@
     <li><b>Ground speed si no hay GPS:</b> solo se usa sin señal o con el avión quieto.</li>
     <li><b>Distancia al punto en:</b> millas náuticas, metros/km o pies.</li>
     <li><b>Viento promedio hasta (ft):</b> la franja baja del modo viento (por defecto 5.000 ft).</li>
+    <li><b>Margen del registro:</b> segundos (por defecto 5). Solo sirve para marcar en el registro las salidas que se corrieron más que eso; no cambia nada en la pasada.</li>
     <li><b>Temperatura en tierra:</b> opcional; mejora el cálculo de la TAS cuando se mide el viento con IAS.</li>
   </ul>
 
   <h2 id="standby">Stand by</h2>
   <p>Cuatro recuadros: punto cargado, GPS, ground speed y segundos entre salidas. <span class="green">En verde</span> lo que viene del GPS (real); sin verde, lo cargado a mano. Con el avión quieto los segundos usan el ground speed cargado.</p>
-  <p>Debajo: el botón grande <b>Iniciar jump run</b>, y los de mantener para el <b>modo viento</b> y para <b>cambiar la configuración</b>.</p>
+  <p>Debajo: el botón grande <b>Iniciar jump run</b>, y los de mantener para el <b>modo viento</b>, el <b>registro de salidas</b> y <b>cambiar la configuración</b>.</p>
 
   <h2 id="pasada">Pasada</h2>
+  <p>En competencia, el reloj lo usa <b>el piloto del avión</b>: toca la pantalla cuando sale cada paracaidista.</p>
   <ol>
     <li><b>Primera salida:</b> cuenta los segundos hasta la vertical del punto y la distancia. Amarillo en los últimos 5 s, <b>YA</b> en verde al llegar. Después sigue mostrando cuánto se pasaron, con <b>+</b>.</li>
     <li>Tocar la pantalla marca una salida <b>en cualquier momento</b> de la pasada (por si el avión no pasa justo por el punto). En <b>YA</b> aparece la mano 👆.</li>
     <li>Cada toque marca una salida y cuenta los segundos para la siguiente con el ground speed real de ese momento: amarillo en los últimos 3 s, verde en cero, rojo si pasan 5 s más.</li>
     <li>Arriba, el número de salida; abajo, los segundos desde la última salida (reloj de puerta FAI 5.5.9), el ground speed y el GPS.</li>
+    <li><b>Mantené: anular último toque</b> (arriba a la izquierda): por si se tocó sin querer. El reloj vuelve a la salida anterior; el toque queda en el registro, marcado como anulado.</li>
     <li>Es una ayuda: la decisión de salir es de cada uno.</li>
   </ol>
+
+  <h2 id="registro">Registro de salidas</h2>
+  <p>Cada toque se guarda en el celular en el momento (si se apaga, lo tocado no se pierde). Se conservan las últimas 50 pasadas. La pantalla de la pasada no muestra nada de esto.</p>
+  <ul>
+    <li>Por cada salida queda la hora del <b>0</b> del reloj, la hora del toque y la <b>diferencia</b> en segundos: <b>+</b> si salió después del 0, <b>−</b> si antes.</li>
+    <li>El 0 de la primera es cuando el avión pasa sobre el punto (si se tocó antes, cuando iba a pasar según el GPS); sin punto o sin GPS no hay 0 y dice <i>sin 0</i>. El de las siguientes es el toque anterior más los segundos que calculó el reloj.</li>
+    <li>También guarda los segundos calculados, el ground speed (y si era del GPS), si el GPS estaba activo, la separación, el punto y el margen.</li>
+    <li>En tierra, desde stand by: <b>Mantené para ver el registro de salidas</b>. <span class="yellow">En amarillo</span>, las que superan el margen: <b>a revisar</b>, no es una infracción. En gris, los toques anulados.</li>
+    <li><b>Exportar</b> una pasada o todas: <b>JSON</b> (para la plataforma) o <b>CSV</b> (para abrir en una planilla). Se comparte desde el celular; si no se puede, se descarga o se copia.</li>
+    <li>El reloj no decide infracciones: es una herramienta más para el juez.</li>
+  </ul>
 
   <h2 id="viento">Modo viento</h2>
   <p>Arriba, siempre: el <b>promedio de 0 a 5.000 ft</b> y el último viento <b>arriba de 5.000 ft</b>. En el medio, la rosa con la última medición: la flecha sale de donde viene el viento. Abajo, la tabla con todas.</p>

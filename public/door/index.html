@@ -52,8 +52,8 @@
   #run { flex: 1; min-height: 48vh; margin: 0; border-radius: 24px; background: var(--go); font-size: clamp(2.4rem, 12vw, 4rem); line-height: 1.05; font-weight: 900; }
   #edit, .holdb { margin: 0; padding: 14px; font-size: 1rem; background-color: #2a2a2a; border: 1px solid #444; }
   /* Hold-to-confirm buttons: the bar fills up while pressed. */
-  #edit, #stop, .holdb { background-image: linear-gradient(var(--brand), var(--brand)); background-repeat: no-repeat; background-position: left; background-size: 0% 100%; }
-  #edit.hold, #stop.hold, .holdb.hold { background-size: 100% 100%; transition: background-size .75s linear; }
+  #edit, #stop, #void, .holdb { background-image: linear-gradient(var(--brand), var(--brand)); background-repeat: no-repeat; background-position: left; background-size: 0% 100%; }
+  #edit.hold, #stop.hold, #void.hold, .holdb.hold { background-size: 100% 100%; transition: background-size .75s linear; }
   /* Map picker (needs internet: Leaflet and the satellite tiles are loaded only when opened) */
   #picker { position: fixed; inset: 0; display: none; flex-direction: column; background: var(--bg); z-index: 10; }
   #pmap { flex: 1; }
@@ -112,6 +112,24 @@
   #wList td small { display: block; font-size: .75rem; color: var(--muted); font-weight: 600; }
   .wbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .wbtns .btn { margin: 0; padding: 14px; font-size: .95rem; }
+  /* Exit log (on the ground) */
+  #log { display: none; flex-direction: column; gap: 12px; max-width: 520px; margin: 0 auto; min-height: 100vh; min-height: 100dvh;
+         padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)); }
+  #log h1 { font-size: 1.2rem; margin: 0; color: var(--muted); }
+  #log .btn { margin: 0; }
+  .exp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .exp .btn { padding: 10px; font-size: .95rem; }
+  .pass { background: #1e1e1e; border: 2px solid #333; border-radius: 14px; padding: 10px 12px; }
+  .pass h2 { font-size: 1.1rem; margin: 0; }
+  .pass .meta { color: var(--muted); font-size: .85rem; line-height: 1.4; }
+  .pass table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  .pass th { font-size: .75rem; color: var(--muted); font-weight: 600; text-align: right; padding: 4px; }
+  .pass td { text-align: right; font-weight: 700; padding: 7px 4px; border-top: 1px solid #333; }
+  .pass th:first-child, .pass td:first-child { text-align: left; }
+  .pass td small { display: block; font-size: .75rem; font-weight: 600; }
+  .pass tr.rev td { color: var(--warn); }
+  .pass tr.void td { color: #777; }
+  .pass tr.void td:nth-child(2), .pass tr.void td:nth-child(3) { text-decoration: line-through; }
   /* Clock */
   #clock { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center;
            padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom); background: var(--bg); transition: background-color .2s; touch-action: none; }
@@ -168,6 +186,9 @@
   <label for="temp">Temperatura en tierra <small>(°C, opcional: afina el viento medido con IAS)</small></label>
   <input id="temp" inputmode="decimal" placeholder="Por ejemplo 24">
 
+  <label for="margin">Margen del registro <small>(s: en el registro se marcan para revisar las salidas que se corren más que esto)</small></label>
+  <input id="margin" inputmode="decimal" value="5">
+
   <button class="btn secondary" id="gpsBtn" type="button">Activar el GPS</button>
   <p class="note" id="gpsLine">GPS: apagado. Activalo en tierra para que el celular pida el permiso.</p>
   <button class="btn" id="start" type="button">OK</button>
@@ -185,6 +206,7 @@
   </div>
   <button class="btn" id="run" type="button">Iniciar<br>jump run</button>
   <button class="btn holdb" id="toWind" type="button">Mantené para el modo viento</button>
+  <button class="btn holdb" id="toLog" type="button">Mantené para ver el registro de salidas</button>
   <button class="btn" id="edit" type="button">Mantené apretado para cambiar la configuración</button>
 </main>
 
@@ -227,6 +249,18 @@
   </div>
 </main>
 
+<main id="log">
+  <h1>Registro de salidas</h1>
+  <p class="note" style="margin:0">Para revisar en tierra. Diferencia = toque − 0 del reloj (+ tarde, − antes). <span style="color:var(--warn)">En amarillo</span>, las que superan el margen: a revisar, no es una infracción. En gris, los toques anulados.</p>
+  <div class="exp">
+    <button class="btn secondary" type="button" data-exp="json">Exportar todo (JSON)</button>
+    <button class="btn secondary" type="button" data-exp="csv">Exportar todo (CSV)</button>
+  </div>
+  <p class="note" id="logMsg" role="status" style="margin:0"></p>
+  <div id="logList" style="display:flex;flex-direction:column;gap:12px"></div>
+  <button class="btn secondary" id="logBack" type="button">Volver</button>
+</main>
+
 <section id="picker" aria-label="Elegir el punto en el mapa">
   <p id="pmsg">Tocá el mapa donde va la salida 1.</p>
   <div id="pmap"></div>
@@ -238,7 +272,7 @@
 
 <section id="clock" aria-live="polite">
   <div class="bar">
-    <span></span>
+    <span><button id="void" type="button" hidden>Mantené: anular último toque</button></span>
     <button id="stop" type="button">Mantené para terminar</button>
   </div>
   <div id="label" aria-label="Salida"></div>
@@ -262,7 +296,7 @@
 
   // ---- Setup ----
   const saved = read(STORE);
-  if (saved) { $('point').value = saved.point || ''; $('gap').value = saved.gap || '600'; $('gs').value = saved.gs || '80'; $('unit').value = saved.unit || 'nm'; $('band').value = saved.band || '5000'; $('temp').value = saved.temp || ''; }
+  if (saved) { $('point').value = saved.point || ''; $('gap').value = saved.gap || '600'; $('gs').value = saved.gs || '80'; $('unit').value = saved.unit || 'nm'; $('band').value = saved.band || '5000'; $('temp').value = saved.temp || ''; $('margin').value = saved.margin || '5'; }
   // From the planner: "lat, lon, separation, ground speed" by copy and paste (an installed app on iPhone does not share
   // storage with the browser); in the same browser, the stored plan is the fallback.
   function fill(text) {
@@ -596,6 +630,15 @@
   // `ready`: the counter reached zero (or the first point): shows the hand. A tap counts as an exit at any time
   // (if the plane does not pass right over the point, the counter would never reach zero).
   let cfg = null, running = false, exits = [], target = 0, minDist = Infinity, passed = false, timer = null, buzzed = false, ready = false;
+  let passAt = null; // when `passed` turned true: the 0 of the first exit
+
+  // ---- Exit log ----
+  // Each tap is stored at once (a phone that dies keeps what was tapped). It only records tap − 0 of the clock: it
+  // decides nothing; the judge reviews it. The 0 of exit 1 is the pass over the point; of the next, the last tap + target.
+  const LOG = 'wsp:door-log', APP = 'door-v23', KEEP = 50;
+  const passes = read(LOG) || [];
+  let cur = null; // pass in progress; stored from its first tap
+  function saveLog() { if (passes.length > KEEP) passes.splice(0, passes.length - KEEP); write(LOG, passes); }
   // Seconds as s up to a minute, then m:ss.
   const secs = (n) => n < 60 ? n + ' s' : Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
   // Distance in the chosen unit: m (km from 1000 m), ft, or nm with one decimal.
@@ -616,15 +659,15 @@
     }
     if (!(gap > 0) || !(gs > 0)) { $('err').textContent = 'Completá la separación y el ground speed con números.'; return; }
     $('err').textContent = '';
-    write(STORE, { point: ptxt, gap: $('gap').value, gs: $('gs').value, unit: $('unit').value, band: $('band').value, temp: $('temp').value });
-    const band = num($('band').value), temp = num($('temp').value);
-    cfg = { point, gap, gs, unit: $('unit').value, band: band > 0 ? band : 5000, temp: isFinite(temp) ? temp : null };
+    write(STORE, { point: ptxt, gap: $('gap').value, gs: $('gs').value, unit: $('unit').value, band: $('band').value, temp: $('temp').value, margin: $('margin').value });
+    const band = num($('band').value), temp = num($('temp').value), margin = num($('margin').value);
+    cfg = { point, gap, gs, unit: $('unit').value, band: band > 0 ? band : 5000, temp: isFinite(temp) ? temp : null, margin: margin >= 0 ? margin : 5 };
     startGps(); wake();
     show('standby');
     clearInterval(timer); timer = setInterval(renderStandby, 500); renderStandby();
   };
 
-  function show(id) { for (const k of ['setup', 'standby', 'clock', 'wind']) $(k).style.display = k === id ? (k === 'setup' ? 'block' : 'flex') : 'none'; }
+  function show(id) { for (const k of ['setup', 'standby', 'clock', 'wind', 'log']) $(k).style.display = k === id ? (k === 'setup' ? 'block' : 'flex') : 'none'; }
 
   function renderStandby() {
     const gs = groundSpeed();
@@ -658,6 +701,8 @@
   }
   holdButton($('stop'), () => {
     running = false;
+    if (cur && cur.exits.length) { cur.end = Date.now(); saveLog(); }
+    cur = null;
     clearInterval(timer); timer = setInterval(renderStandby, 500); renderStandby();
     show('standby');
   });
@@ -671,7 +716,9 @@
   holdButton($('wClear'), () => { meas = null; winds.length = 0; turnS = []; turnAcc = 0; write(WIND_RES, winds); renderWind(); });
 
   $('run').onclick = () => {
-    exits = []; minDist = Infinity; passed = false; running = true; buzzed = false; ready = false;
+    exits = []; minDist = Infinity; passed = false; passAt = null; running = true; buzzed = false; ready = false;
+    cur = { id: Date.now().toString(36), start: Date.now(), end: null, app: APP,
+            cfg: { gapM: cfg.gap, point: cfg.point, gsKt: cfg.gs, marginS: cfg.margin }, exits: [] };
     try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch { /* optional */ }
     show('clock');
     clearInterval(timer); timer = setInterval(render, 100); render();
@@ -683,9 +730,82 @@
     if (!running) return;
     const now = Date.now();
     const gs = groundSpeed();
+    const prevEx = exits[exits.length - 1];
+    // The 0 of this exit: last tap + its target; for the first, the pass over the point, or when it would be (by the
+    // GPS) if tapped before getting there; null without point or GPS.
+    let tZero = null;
+    if (prevEx) tZero = prevEx.t + prevEx.target * 1000;
+    else if (passed) tZero = passAt;
+    else if (cfg.point && pos && now - posAt < POS_FRESH) tZero = Math.round(now + dist(pos, cfg.point) / gs.v * 1000);
     target = Math.ceil(cfg.gap / gs.v); // rounded up: never under the separation
-    exits.push({ t: now, target, gs });
+    const entry = { n: exits.length + 1, tZero, tTap: now, diffS: tZero == null ? null : Math.round((now - tZero) / 100) / 10, targetS: target,
+                    gsMs: Math.round(gs.v * 10) / 10, gsFromGps: gs.src === 'GPS', gpsOn: !!pos && !gpsErr && now - posAt < POS_FRESH, voided: false };
+    if (!cur.exits.length) passes.push(cur);
+    cur.exits.push(entry); saveLog();
+    exits.push({ t: now, target, gs, entry });
     buzzed = false; render();
+  });
+
+  // A tap by mistake: the clock goes back to the previous exit; the tap stays in the log, marked as voided.
+  holdButton($('void'), () => {
+    const e = exits.pop();
+    if (!e) return;
+    e.entry.voided = true; saveLog();
+    buzzed = false; render();
+  });
+
+  // ---- Log screen (on the ground) ----
+  const p2 = (n) => String(n).padStart(2, '0');
+  const hms = (t) => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) + ',' + Math.floor(d.getMilliseconds() / 100); };
+  const day = (t) => { const d = new Date(t); return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(); };
+  const diffTxt = (x) => x == null ? 'sin 0' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1).replace('.', ',') + ' s';
+  const review = (p, e) => !e.voided && e.diffS != null && Math.abs(e.diffS) > p.cfg.marginS;
+  function renderLog() {
+    $('logMsg').textContent = '';
+    $('logList').innerHTML = !passes.length ? '<p class="note">Todavía no hay pasadas registradas.</p>' : passes.slice().reverse().map((p) => {
+      const nRev = p.exits.filter((e) => review(p, e)).length;
+      return '<section class="pass"><h2>' + day(p.start) + ' · ' + hms(p.start).slice(0, 5) + ' a ' + (p.end ? hms(p.end).slice(0, 5) : 'sin terminar') + '</h2>'
+        + '<div class="meta">Separación ' + p.cfg.gapM + ' m · ' + (p.cfg.point ? 'punto ' + p.cfg.point.lat + ', ' + p.cfg.point.lon : 'sin punto') + ' · ground speed cargado ' + p.cfg.gsKt + ' kt · margen ' + p.cfg.marginS + ' s'
+        + (nRev ? ' · <span style="color:var(--warn)">' + nRev + ' a revisar</span>' : '') + '</div>'
+        + '<table><thead><tr><th>Salida</th><th>Toque</th><th>Diferencia</th></tr></thead><tbody>'
+        + p.exits.map((e) => '<tr class="' + (e.voided ? 'void' : review(p, e) ? 'rev' : '') + '"><td>' + e.n + (e.voided ? '<small>anulado</small>' : review(p, e) ? '<small>a revisar</small>' : '') + '</td><td>' + hms(e.tTap) + '</td><td>' + diffTxt(e.diffS) + '</td></tr>').join('')
+        + '</tbody></table><div class="exp"><button class="btn secondary" type="button" data-exp="json" data-id="' + p.id + '">JSON</button><button class="btn secondary" type="button" data-exp="csv" data-id="' + p.id + '">CSV</button></div></section>';
+    }).join('');
+  }
+  holdButton($('toLog'), () => { clearInterval(timer); renderLog(); show('log'); });
+  $('logBack').onclick = () => { show('standby'); timer = setInterval(renderStandby, 500); renderStandby(); };
+
+  // Exports: JSON for the platform, CSV (semicolons, decimal comma) to read in a spreadsheet.
+  const toJson = (ps) => JSON.stringify({ format: 'door-log', version: 1, exported: Date.now(), passes: ps.map((p) => ({ id: p.id, start: p.start, end: p.end, app: p.app, cfg: p.cfg, exits: p.exits })) }, null, 1);
+  const stamp = (t) => day(t) + ' ' + hms(t);
+  function toCsv(ps) {
+    const dc = (x) => x == null ? '' : String(x).replace('.', ',');
+    const rows = [['pasada', 'inicio', 'separacion_m', 'punto', 'gs_cargado_kt', 'margen_s', 'salida', 'hora_0', 'hora_toque', 'diferencia_s', 'seg_hasta_la_siguiente', 'gs_kt', 'gs_del_gps', 'gps_activo', 'anulado', 'a_revisar']];
+    for (const p of ps) for (const e of p.exits) rows.push([p.id, stamp(p.start), p.cfg.gapM, p.cfg.point ? p.cfg.point.lat + ' ' + p.cfg.point.lon : '', p.cfg.gsKt, dc(p.cfg.marginS),
+      e.n, e.tZero == null ? '' : stamp(e.tZero), stamp(e.tTap), dc(e.diffS), e.targetS, Math.round(e.gsMs / KT), e.gsFromGps ? 'sí' : 'no', e.gpsOn ? 'sí' : 'no', e.voided ? 'sí' : 'no', review(p, e) ? 'sí' : 'no']);
+    return '\ufeff' + rows.map((r) => r.join(';')).join('\r\n') + '\r\n';
+  }
+  async function exportFile(name, type, text) {
+    const file = new File([text], name, { type });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } }
+    catch (e) { if (e && e.name === 'AbortError') return; /* sharing failed: download */ }
+    try {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      $('logMsg').textContent = 'Descargado: ' + name;
+    } catch {
+      try { await navigator.clipboard.writeText(text); $('logMsg').textContent = 'Copiado al portapapeles.'; }
+      catch { $('logMsg').textContent = 'No se pudo exportar en este celular.'; }
+    }
+  }
+  $('log').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-exp]');
+    if (!b) return;
+    const ps = b.dataset.id ? passes.filter((p) => p.id === b.dataset.id) : passes;
+    if (!ps.length) { $('logMsg').textContent = 'No hay pasadas para exportar.'; return; }
+    const d = new Date(ps[ps.length - 1].start), base = 'registro-puerta-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + (b.dataset.id ? '' : '-todo');
+    if (b.dataset.exp === 'json') exportFile(base + '.json', 'application/json', toJson(ps));
+    else exportFile(base + '.csv', 'text/csv', toCsv(ps));
   });
 
   function setState(cls) { $('clock').className = cls; }
@@ -721,7 +841,7 @@
         minDist = Math.min(minDist, d);
         const eta = d / gs.v;
         // Over the point, or was closer and is moving away: from then on the distance counts how far past it is (+).
-        if (eta <= 0.5 || (d < 400 && d > minDist + 40)) passed = true;
+        if (!passed && (eta <= 0.5 || (d < 400 && d > minDist + 40))) { passed = true; passAt = now; }
         if (passed) { ready = true; setState('go'); $('big').textContent = 'YA'; }
         else { setState(eta <= 5 ? 'warn' : ''); $('big').textContent = secs(Math.ceil(eta)); }
         chips = chip('pin', (passed ? '+' : '') + distText(d), passed ? 'Pasado del punto' : 'Distancia al punto', 'ok') + speed;
@@ -745,6 +865,7 @@
       chips = chip('since', secs(Math.floor(since)), 'Segundos desde la última salida (5.5.9)') + speed;
     }
     $('chips').innerHTML = chips + (ready ? chip('tap', '', 'Tocá la pantalla al salir') : '');
+    $('void').hidden = !exits.length;
     // m:ss (4+ characters) needs a smaller size to fit the width of a phone.
     $('big').style.fontSize = $('big').textContent.length > 2 ? 'min(34vw, 40vh)' : '';
   }
