@@ -7,6 +7,9 @@ import { TASKS, type JumpRecord, type Task } from '@/lib/engine';
 import { TASK_LABEL, TASK_UNIT } from '@/lib/jumps/score';
 import { TaskValidation, type Slot } from './task-validation';
 import { StateForm } from './state-form';
+import { DoorLog } from './door-log';
+import { loadDoor } from '@/lib/door/load';
+import { judgingOf } from '@/lib/events/settings';
 import { topTies } from '@/lib/standings/order';
 import { roundLabel } from '@/lib/jumps/score';
 import { eventStandings, femaleRows, fmt, fmtTask, jumpStatus, roundsShown, taskRows, teamRows, type PilotInfo } from '@/lib/standings/views';
@@ -31,6 +34,7 @@ export default async function StandingsPage({ params, searchParams }: { params: 
   const pilot = (pid: string) => byId.get(pid);
   const name = (pid: string) => pilot(pid)?.name ?? pid;
   const { st, jumps } = eventStandings(ev, (rows ?? []).map((r) => rowToJump(r, reviews ?? [])));
+  const door = await loadDoor(supabase, id, jumps);
   const rounds = roundsShown(ev, st);
   const tasks = TASKS.filter((t) => rounds[t].length);
   const female = femaleRows(st, pilot);
@@ -208,6 +212,7 @@ export default async function StandingsPage({ params, searchParams }: { params: 
           })()}
         </>
       )}
+      <DoorLog event={id} logs={door.logs} passes={door.passes} match={door.match} jumps={jumps} name={name} marginS={judgingOf(ev.judging).doorMarginS} />
     </main>
   );
 }

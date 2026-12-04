@@ -85,6 +85,9 @@ begin
   if exists (select 1 from public.jumps where event_id = p_id) then
     raise exception 'La jornada "%" tiene saltos: no se puede borrar.', ev.name;
   end if;
+  if exists (select 1 from public.door_logs where event_id = p_id) then
+    raise exception 'La jornada "%" tiene registros del reloj de puerta: no se puede borrar.', ev.name;
+  end if;
   delete from public.events where id = p_id;
   insert into public.audit_log (event_id, actor, who, text, data)
     values (p_id, p_actor, coalesce(p_who, ''), 'Se borró la jornada "' || ev.name || '" (queda en el archivo)', jsonb_build_object('reason', p_reason));

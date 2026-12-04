@@ -43,7 +43,7 @@ export function EventForm({ initial, jumps }: { initial: EventFormValues; jumps:
   }
 
   function changeProfile(p: Judging['profile']) {
-    setJudging((j) => (p === 'custom' ? { ...j, profile: p } : { ...JUDGING_PROFILES[p], profile: p }));
+    setJudging((j) => (p === 'custom' ? { ...j, profile: p } : { ...JUDGING_PROFILES[p], profile: p, doorMarginS: j.doorMarginS }));
   }
   const setJ = <K extends keyof Judging>(k: K, v: Judging[K]) => setJudging((j) => ({ ...j, [k]: v, profile: 'custom' }));
 
@@ -133,6 +133,10 @@ export function EventForm({ initial, jumps }: { initial: EventFormValues; jumps:
           <select name="door" value={judging.door} onChange={(e) => setJ('door', e.target.value as Judging['door'])}>
             {Object.entries(DOOR_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
+        </label>
+        <label className="field">Margen del reloj de puerta (s)
+          <input name="doorMargin" inputMode="decimal" defaultValue={String(initial.judging.doorMarginS).replace('.', ',')} />
+          <small className="muted">En el registro del reloj se marcan «a revisar» las salidas que se corren más que esto. Solo señala: no penaliza.</small>
         </label>
         <label className="field">GPS de menos de 5 Hz o SEP de 10 m o más
           <select name="gpsRule" value={judging.gpsRule} onChange={(e) => setJ('gpsRule', e.target.value as Judging['gpsRule'])}>

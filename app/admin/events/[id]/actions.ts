@@ -1,5 +1,6 @@
 'use server';
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
+import { DoorLogError, parseDoorLog } from '@/lib/door/log';
 import { TASKS } from '@/lib/engine';
 import { eventStandings } from '@/lib/standings/views';
 import { reverseOrder, shuffle, topTies, type RoundOrder } from '@/lib/standings/order';
@@ -137,6 +138,27 @@ export async function eventState(_prev: FormState, form: FormData): Promise<Form
   } else return { error: 'Operación inválida.' };
 
   const r = await callWrite('set_event_state', { p_event: eventId, p_patch: patch, p_text: text, p_actor: s.userId, p_who: who });
+  if (r.error) return { error: r.error };
+  revalidatePath(`/admin/events/${eventId}`, 'layout');
+  return { saved: true };
+}
+
+// ---------- door clock log (Campeonato Argentino 5.7: an aid for the judge; never penalizes) ----------
+export async function uploadDoorLog(_prev: FormState, form: FormData): Promise<FormState> {
+  let s;
+  try { s = await assertRole('admin', 'judge'); } catch (e) { return { error: (e as Error).message }; }
+  const eventId = String(form.get('event') ?? ''), file = form.get('file');
+  if (!/^e[0-9a-z]{4,40}$/i.test(eventId)) return { error: 'Jornada inválida.' };
+  if (!(file instanceof File) || !file.size) return { error: 'Elegí el archivo JSON exportado del reloj.' };
+  if (file.size > 2_000_000) return { error: 'El archivo es demasiado grande para ser un registro del reloj.' };
+  const bytes = Buffer.from(await file.arrayBuffer()), raw = bytes.toString('utf8');
+  let passes;
+  try { passes = parseDoorLog(raw); } catch (e) { return { error: e instanceof DoorLogError ? e.message : 'No pude leer el registro.' }; }
+  const name = file.name.slice(0, 200);
+  const r = await callWrite('add_door_log', {
+    p_event: eventId, p_raw: raw, p_sha256: createHash('sha256').update(bytes).digest('hex'), p_name: name,
+    p_text: `Se cargó el registro del reloj de puerta ${name} (${passes.length} pasada${passes.length === 1 ? '' : 's'})`, p_actor: s.userId, p_who: actorName(s),
+  });
   if (r.error) return { error: r.error };
   revalidatePath(`/admin/events/${eventId}`, 'layout');
   return { saved: true };

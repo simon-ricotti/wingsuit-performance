@@ -24,7 +24,13 @@ export const altitudeIn = (m: number | null | undefined, ft: boolean): string =>
   m == null || !isFinite(m) ? '' : String(ft ? metresToFeet(m) : m);
 
 // ---------- judging ----------
-export interface Judging { profile: 'arg' | 'fai' | 'custom'; reviews: 1 | 2; door: 'fd' | 'device' | 'none'; gpsRule: 'rejump' | 'warn'; exitRule: 'rejump' | 'warn' }
+export interface Judging {
+  profile: 'arg' | 'fai' | 'custom'; reviews: 1 | 2; door: 'fd' | 'device' | 'none'; gpsRule: 'rejump' | 'warn'; exitRule: 'rejump' | 'warn';
+  /** Door clock log: exits beyond this many seconds are flagged "a revisar" (only flags, never penalizes). */
+  doorMarginS: number;
+}
+
+export const DOOR_MARGIN_S = 5;
 
 export const JUDGING_PROFILES = {
   arg: { label: 'Argentina (club y entrenamiento)', reviews: 1, door: 'device', gpsRule: 'warn', exitRule: 'warn' },
@@ -36,7 +42,8 @@ export const DOOR_LABELS = { fd: 'Flight Director a bordo', device: 'Dispositivo
 export function judgingOf(raw: Record<string, unknown> | null | undefined): Judging {
   const profile = raw?.profile === 'fai' || raw?.profile === 'custom' ? raw.profile : 'arg';
   const base = JUDGING_PROFILES[profile === 'custom' ? 'arg' : profile];
-  return { ...base, ...(raw as object), profile } as Judging;
+  const m = Number(raw?.doorMarginS);
+  return { ...base, ...(raw as object), profile, doorMarginS: m >= 0 ? m : DOOR_MARGIN_S } as Judging;
 }
 
 // ---------- form values ----------
@@ -129,6 +136,8 @@ export function parseEventSettings(f: Record<string, string | undefined>): Event
   if (!name) throw new SettingsError('Poné un nombre para la jornada.');
   const date = /^\d{4}-\d\d-\d\d$/.test(f.date ?? '') ? f.date! : null;
   const profile = f.profile === 'fai' || f.profile === 'custom' ? f.profile : 'arg';
+  const doorMargin = num(f.doorMargin, DOOR_MARGIN_S);
+  if (!(doorMargin >= 0 && doorMargin <= 60)) throw new SettingsError('El margen del reloj de puerta tiene que estar entre 0 y 60 s.');
   const pick = <T extends string>(v: string | undefined, ok: readonly T[], def: T): T => (ok.includes(v as T) ? (v as T) : def);
   return {
     name, date, dz: (f.dz ?? '').trim(), mode: f.mode === 'competition' ? 'competition' : 'free',
@@ -148,6 +157,8 @@ export function parseEventSettings(f: Record<string, string | undefined>): Event
       door: pick(f.door, ['fd', 'device', 'none'] as const, 'device'),
       gpsRule: pick(f.gpsRule, ['rejump', 'warn'] as const, 'warn'),
       exitRule: pick(f.exitRule, ['rejump', 'warn'] as const, 'warn'),
+      // Stored only when it differs, so saving an event does not change its judging.
+      ...(doorMargin !== DOOR_MARGIN_S ? { doorMarginS: doorMargin } : {}),
     },
   };
 }

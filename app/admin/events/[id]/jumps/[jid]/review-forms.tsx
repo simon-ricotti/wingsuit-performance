@@ -21,7 +21,7 @@ export interface DecisionValues {
   flagged: boolean; flagLabel: string; flag: string;
   lane: { show: boolean; label: string; value: string; shift: string; refs: string[]; refIdx: string };
   sep: { show: boolean; label: string; value: string };
-  exit: { show: boolean; label: string; value: string };
+  exit: { show: boolean; label: string; value: string; hint?: string };
   manual: string; notes: string;
 }
 
@@ -66,6 +66,7 @@ export function DecisionsForm({ event, jump, v }: { event: string; jump: string;
                 <option value="50">Fuera de tiempo, sin justificar: −50 %</option>
                 <option value="100">Reincidencia: −100 %</option>
               </select>
+              {v.exit.hint && <small className="muted">{v.exit.hint}</small>}
             </label>
           )}
           <label className="field">Penalidad total fijada a mano

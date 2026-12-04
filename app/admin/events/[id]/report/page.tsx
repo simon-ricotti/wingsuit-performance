@@ -8,6 +8,8 @@ import { roundLabel, TASK_LABEL, TASK_UNIT } from '@/lib/jumps/score';
 import { loadEventResults } from '@/lib/standings/load';
 import { femaleRows, fmt, fmtTask, jumpStatus, teamRows } from '@/lib/standings/views';
 import { PrintButton } from './print-button';
+import { jumpKey, loadDoor } from '@/lib/door/load';
+import { fmtDiff, toReview } from '@/lib/door/log';
 import { BackupButton } from './backup-button';
 
 export const metadata = { title: 'Acta · Wingsuit Performance' };
@@ -15,9 +17,11 @@ export const metadata = { title: 'Acta · Wingsuit Performance' };
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await requireRole('admin', 'judge');
-  const r = await loadEventResults(await createClient(), id);
+  const supabase = await createClient();
+  const r = await loadEventResults(supabase, id);
   if (!r) notFound();
   const { ev, st, jumps, name, pilot } = r;
+  const door = await loadDoor(supabase, id, jumps), margin = judgingOf(ev.judging).doorMarginS, hasDoor = door.passes.length > 0;
   const validated = (ev.validated ?? {}) as Record<string, unknown>;
   const provisional = [...new Set(jumps.map((j) => `${j.task}|${j.round}`))].filter((k) => !validated[k]);
   const diffs = profileDiffs(ev);
@@ -81,20 +85,23 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
 
           <h2>Detalle por salto</h2>
           <table className="standings acta-t small">
-            <thead><tr><th className="l">Piloto</th><th className="l">Tarea</th><th>Resultado</th><th>Pen.</th><th>Pts</th><th className="l">Estado</th><th className="l">Huella del archivo</th></tr></thead>
+            <thead><tr><th className="l">Piloto</th><th className="l">Tarea</th><th>Resultado</th><th>Pen.</th><th>Pts</th>{hasDoor && <th>Dif. salida</th>}<th className="l">Estado</th><th className="l">Huella del archivo</th></tr></thead>
             <tbody>{jumps.map((j) => {
+              const dj = door.match.byJump.get(jumpKey(j));
               const revs = ((j.reviews as { name: string }[]) ?? []).map((x) => x.name);
               return (
                 <tr key={`${j.pilotId}-${j.task}-${j.round}`}>
                   <td className="l">{name(j.pilotId)}</td><td className="l">{label(`${j.task}|${j.round}`)}</td>
                   <td>{j.void ? 'anulado' : `${fmtTask(j.task, j._result)} ${TASK_UNIT[j.task as Task]}`}</td>
                   <td>{j._pen ? `${j._pen}%` : ''}</td><td>{fmt(j._points ?? 0, 1)}</td>
+                  {hasDoor && <td>{dj ? `${fmtDiff(dj.diffS)}${dj.fromGps ? ' (GPS, sin toque)' : ''}${toReview(dj, margin) ? ' · a revisar' : ''}` : ''}</td>}
                   <td className="l wrap">{jumpStatus(ev, j).label}{revs.length ? ` (${revs.join(', ')})` : ''}{j._penWhy ? <><br /><span className="muted">{j._penWhy}</span></> : null}</td>
                   <td className="l mono">{j.fileHash ? `${String(j.fileHash).slice(0, 16)}…` : '—'}</td>
                 </tr>
               );
             })}</tbody>
           </table>
+          {hasDoor && <p className="small muted">Dif. salida: según el registro del reloj de puerta, toque − 0 del reloj (+ tarde, − antes); sin toque, con la salida del GPS. «A revisar» supera el margen de {String(margin).replace('.', ',')} s; no es una penalidad.</p>}
           <p className="small muted">La huella es el SHA-256 del archivo del GPS tal como se cargó. Cualquiera puede verificar que un archivo es el mismo comparando su huella en el detalle del salto. Generada el {now} por {s.displayName || s.email}.</p>
           <div className="firmas"><div>Juez</div><div>Juez</div><div>Director del evento</div></div>
         </>

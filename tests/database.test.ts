@@ -537,3 +537,40 @@ test('stage 6: the organizer opens an event to pilot uploads (saved and logged l
   expect((await db.as<EventRow>(SERVICE, `select pilot_uploads from public.events where id = $1`, [id]))[0].pilot_uploads).toBe(false);
   expect((await db.as<{ text: string }>(SERVICE, `select text from public.audit_log order by id desc limit 1`))[0].text).toBe('Se cambiaron los ajustes de la jornada (pilot_uploads)');
 });
+
+describe('door clock logs (Campeonato Argentino 5.7: an aid for the judge)', () => {
+  const RAW = JSON.stringify({ format: 'door-log', version: 1, passes: [] });
+  const SHA = 'a'.repeat(64);
+  const add = (event: string, sha = SHA) =>
+    db.as<{ r: number }>(SERVICE, `select public.add_door_log($1, $2, $3, 'registro.json', 'Se cargó el registro', $4::uuid, 'Juez') as r`, [event, RAW, sha, judge]);
+
+  test('stored with its hash and uploader, logged; the same file twice is refused; no jump changes', async () => {
+    const before = await db.as(SERVICE, `select pilot_id, task, round, exit_pen, pen_manual from public.jumps where event_id = 'eabc123' order by 1, 2, 3`);
+    const [{ r: id }] = await add('eabc123');
+    const [row] = await db.as<{ raw: string; sha256: string; uploaded_by: string; uploaded_by_name: string }>(SERVICE, `select * from public.door_logs where id = $1`, [id]);
+    expect(row).toMatchObject({ raw: RAW, sha256: SHA, uploaded_by: judge, uploaded_by_name: 'Juez' });
+    expect((await db.as<{ text: string; actor: string }>(SERVICE, `select * from public.audit_log order by id desc limit 1`))[0]).toMatchObject({ text: 'Se cargó el registro', actor: judge });
+    await expect(add('eabc123')).rejects.toThrow(/ya está cargado/);
+    await expect(add('enoexiste', 'b'.repeat(64))).rejects.toThrow(/no existe/);
+    expect(await db.as(SERVICE, `select pilot_id, task, round, exit_pen, pen_manual from public.jumps where event_id = 'eabc123' order by 1, 2, 3`)).toEqual(before);
+  });
+
+  test('same access as the jump files: staff reads; the public and pilots do not; nobody writes from the browser', async () => {
+    const n = async (who: Parameters<TestDb['as']>[0]) => (await db.as<{ n: number }>(who, `select count(*)::int as n from public.door_logs`))[0].n;
+    expect(await n(ANON)).toBe(0);
+    expect(await n({ role: 'authenticated', uid: pilot })).toBe(0);
+    expect(await n({ role: 'authenticated', uid: judge })).toBe(1);
+    expect(await n({ role: 'authenticated', uid: admin })).toBe(1);
+    for (const who of [ANON, { role: 'authenticated', uid: admin } as const]) {
+      await expect(db.run(who, `select public.add_door_log('eabc123', '{}', $1, '', '', null, 'x')`, ['c'.repeat(64)])).rejects.toThrow(/permission denied/);
+      await expect(db.run(who, `insert into public.door_logs (event_id, raw, sha256) values ('eabc123', '{}', $1)`, ['c'.repeat(64)])).rejects.toThrow();
+    }
+  });
+
+  test('an event with a door log is not deleted', async () => {
+    const settings = parseEventSettings({ name: 'Con reloj', elev: '26' });
+    const id = await (await db.as<{ r: string }>(SERVICE, `select public.save_event($1::jsonb, $2::uuid, 'Admin') as r`, [JSON.stringify(settings), admin]))[0].r;
+    await add(id, 'd'.repeat(64));
+    await expect(db.as(SERVICE, `select public.delete_event($1, $2::uuid, 'Admin', null)`, [id, admin])).rejects.toThrow(/registros del reloj/);
+  });
+});

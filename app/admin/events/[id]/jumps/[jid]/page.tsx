@@ -9,6 +9,8 @@ import { eventConfig, roundName, TASK_LABEL, TASK_UNIT } from '@/lib/jumps/score
 import { eventStandings, fmt, fmtTask, jumpStatus, laneEdge, pendingDecisions } from '@/lib/standings/views';
 import { JumpResult } from '../../../../jumps/jump-result';
 import { ReviewCharts } from './review-charts';
+import { loadDoor } from '@/lib/door/load';
+import { exitPenaltiesOf, fmtClock, fmtDiff, TAP_GPS_WARN_S, toReview } from '@/lib/door/log';
 import { DecisionsForm, DeleteJump, SignForms, VerifyFile, type DecisionValues } from './review-forms';
 
 export const metadata = { title: 'Revisión del salto · Wingsuit Performance' };
@@ -36,6 +38,8 @@ export default async function JumpPage({ params }: { params: Promise<{ id: strin
   const j = jumps.find((x) => x.pilotId === pilotId && x.task === task && +x.round === round);
   if (!j) notFound();
 
+  const door = await loadDoor(supabase, id, jumps), dj = door.match.byJump.get(jid);
+  const prevExitPens = exitPenaltiesOf(jumps, j);
   const name = (pid: string) => (pilots ?? []).find((p) => p.id === pid)?.name ?? 'Piloto borrado';
   const J = judgingOf(ev.judging), cfg = eventConfig(ev), status = jumpStatus(ev, j), pending = pendingDecisions(ev, j);
   const refs = (ev.refs ?? []) as RefPoint[];
@@ -51,7 +55,9 @@ export default async function JumpPage({ params }: { params: Promise<{ id: strin
       refs: ev.lane ? refs.map((r) => (r as RefPoint & { name?: string }).name ?? '') : [], refIdx: str(j.refIdx),
       label: `Carril: propuesta ${j.lanePen} % (${fmt(j.laneOutside as number, 0)} m afuera)${atEdge ? ', al límite' : ''}` },
     sep: { show: !!j.sepViolation, value: j.sepApply == null ? '' : j.sepApply ? 'yes' : 'no', label: `Separación: ${fmt(j.sepMin as number, 0)} m de ${name(String(j.sepWith))}` },
-    exit: { show: J.door !== 'none', value: str(j.exitPen ?? 0), label: `Salida, según ${J.door === 'fd' ? 'el Flight Director' : 'el cronómetro y el video'}` },
+    exit: { show: J.door !== 'none', value: str(j.exitPen ?? 0), label: `Salida, según ${J.door === 'fd' ? 'el Flight Director' : 'el cronómetro y el video'}`,
+      // Campeonato Argentino 5.7: 50 % the first time, 100 % the next ones. Only a count: the judge chooses.
+      hint: `Salidas fuera de tiempo ya penalizadas a este piloto en otros saltos de la jornada: ${prevExitPens}. Campeonato Argentino 5.7: 50 % la primera vez, 100 % las siguientes.` },
     manual: str(j.penManual), notes: str(j.notes),
   };
 
@@ -70,6 +76,27 @@ export default async function JumpPage({ params }: { params: Promise<{ id: strin
       <ReviewCharts eventId={id} jid={jid} jump={j} cfg={cfg} refPoint={refPoint} track={(tr?.packed as PackedTrack) ?? null} laneShift={+(j.laneShift ?? 0) || 0} />
 
       {pending.length > 0 && <p className="note warn">Para revisar este salto falta: {pending.join('; ')}.</p>}
+
+      {door.passes.length > 0 && (
+        <section className="stack">
+          <h2>Reloj de puerta</h2>
+          {!dj ? <p className="sub">Este salto no aparece en el registro del reloj (ningún toque a ±10 s de su salida y fuera de las pasadas registradas).</p> : (
+            <>
+              <dl className="readout">
+                <div><dt>0 del reloj</dt><dd>{fmtClock(dj.tZero)}</dd></div>
+                <div><dt>Toque</dt><dd>{dj.fromGps ? 'sin toque' : fmtClock(dj.tTap)}</dd></div>
+                <div><dt>Salida por GPS</dt><dd>{fmtClock(dj.tExit)}</dd></div>
+                <div><dt>Diferencia{dj.fromGps ? ' (con el GPS)' : ''}</dt><dd>{fmtDiff(dj.diffS)}{toReview(dj, J.doorMarginS) && <> <span className="pill warn">a revisar</span></>}</dd></div>
+              </dl>
+              {dj.fromGps && <p className="note">El piloto del avión no marcó esta salida: la diferencia se calculó con la salida del GPS contra el 0 que tenía el reloj en ese momento.</p>}
+              {dj.tapVsGpsS != null && Math.abs(dj.tapVsGpsS) > TAP_GPS_WARN_S && (
+                <p className="note">El toque y la salida del GPS difieren en {fmtDiff(dj.tapVsGpsS).replace(/^[+−]/, '')}. Es informativo: el toque lo hace el piloto del avión y puede tener demora.</p>
+              )}
+              <p className="sub small">Diferencia = {dj.fromGps ? 'salida del GPS' : 'toque'} − 0 del reloj (+ tarde, − antes). Margen de la jornada: {String(J.doorMarginS).replace('.', ',')} s. Solo señala: la penalidad, si corresponde, la ponés en «Salida» abajo.</p>
+            </>
+          )}
+        </section>
+      )}
 
       <h2>Decisiones del juez</h2>
       <DecisionsForm event={id} jump={jid} v={decisions} />
