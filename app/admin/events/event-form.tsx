@@ -54,7 +54,13 @@ export function EventForm({ initial, jumps }: { initial: EventFormValues; jumps:
     const ev = PROFILE_EVENT[p];
     if (ev) { setMinHz(String(ev.minHz)); setRounds(String(ev.rounds)); }
   }
-  const setJ = <K extends keyof Judging>(k: K, v: Judging[K]) => setJudging((j) => ({ ...j, [k]: v, profile: 'custom' }));
+  // Changing a field makes it "Personalizado", unless the values match a profile again (then that profile).
+  const setJ = <K extends keyof Judging>(k: K, v: Judging[K]) => setJudging((j) => {
+    const next = { ...j, [k]: v };
+    const keys = ['reviews', 'door', 'gpsRule', 'exitRule', 'female', 'teams'] as const;
+    const match = (Object.keys(JUDGING_PROFILES) as (keyof typeof JUDGING_PROFILES)[]).find((p) => keys.every((x) => JUDGING_PROFILES[p][x] === next[x]));
+    return { ...next, profile: match ?? 'custom' };
+  });
 
   const alt = (k: (typeof ALT_FIELDS)[number], label: string) => (
     <label className="field">{label} ({u}{k === 'elev' ? ' sobre el nivel del mar' : ' AGL'})
