@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { parseTrack, scoreJump, TASKS, type JumpRecord } from '@/lib/engine';
-import { eventConfig, jumpDoc, roundName, TASK_LABEL, uploadRef } from '@/lib/jumps/score';
+import { eventConfig, jumpDoc, lacksAccuracy, NO_ACCURACY, roundName, TASK_LABEL, uploadRef } from '@/lib/jumps/score';
 import type { EventRow } from '@/lib/data/rows';
 import { createClient } from '@/lib/supabase/browser';
 import { plannedRef } from '@/lib/standings/order';
@@ -60,6 +60,7 @@ export function UploadForm({ event: ev, pilots: initialPilots, existing, ownPilo
       const { ref, refIdx: ri } = uploadRef(ev, opts.refIdx);
       const sc = scoreJump(parsed.pts, cfg, ref);
       if (!sc.ok) { setPreview({ error: sc.error ?? 'No se pudo puntuar el salto.' }); return; }
+      if (ev.mode === 'competition' && lacksAccuracy(sc.flags)) { setPreview({ error: NO_ACCURACY }); return; }
       setPreview({ jump: jumpDoc(sc, { pilotId: opts.pilotId, task: opts.task, round: opts.round, refIdx: ri, device: parsed.device, fileName: f.name }) });
     } catch (e) {
       setPreview({ error: (e as Error).message });

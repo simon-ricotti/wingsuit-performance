@@ -6,7 +6,7 @@ import { packTrack, parseTrack, scoreJump, trimTrack, unpackTrack, type JumpReco
 import { jumpToRow, rowToJump, type EventRow, type JumpRow, type ReviewRow } from '../data/rows';
 import { createAdminClient } from '../supabase/admin';
 import { altitudeIn } from '../events/settings';
-import { eventConfig, jumpDoc, recalcJumps, scoreColumns, separationOnUpload, uploadRef } from './score';
+import { eventConfig, jumpDoc, lacksAccuracy, NO_ACCURACY, recalcJumps, scoreColumns, separationOnUpload, uploadRef } from './score';
 
 export const ORIGINALS = 'originals';
 /** Browser uploads land here (gzip) and are moved to their final, content-addressed path once scored. */
@@ -79,6 +79,8 @@ export async function prepareUpload(input: UploadInput) {
     const ft = ev.units === 'ft';
     throw new JumpError(`${sc.error} Revisá que sea el archivo correcto y la elevación del DZ (${altitudeIn(cfg.elev, ft) || '–'} ${ft ? 'ft' : 'm'}).`);
   }
+
+  if (ev.mode === 'competition' && lacksAccuracy(sc.flags)) throw new JumpError(NO_ACCURACY);
 
   const doc = jumpDoc(sc, {
     pilotId: input.pilotId, task: input.task, round: input.round, refIdx, device: parsed.device, fileName: input.fileName,

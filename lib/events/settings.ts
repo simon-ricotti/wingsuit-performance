@@ -25,25 +25,36 @@ export const altitudeIn = (m: number | null | undefined, ft: boolean): string =>
 
 // ---------- judging ----------
 export interface Judging {
-  profile: 'arg' | 'fai' | 'custom'; reviews: 1 | 2; door: 'fd' | 'device' | 'none'; gpsRule: 'rejump' | 'warn'; exitRule: 'rejump' | 'warn';
+  profile: 'arg' | 'fai' | 'ca' | 'custom'; reviews: 1 | 2; door: 'fd' | 'device' | 'none'; gpsRule: 'rejump' | 'warn'; exitRule: 'rejump' | 'warn';
   /** Door clock log: exits beyond this many seconds are flagged "a revisar" (only flags, never penalizes). */
   doorMarginS: number;
+  /** Rankings shown besides the general one and per task (on unless turned off: events before this option). */
+  female: boolean; teams: boolean;
 }
 
 export const DOOR_MARGIN_S = 5;
 
 export const JUDGING_PROFILES = {
-  arg: { label: 'Argentina (club y entrenamiento)', reviews: 1, door: 'device', gpsRule: 'warn', exitRule: 'warn' },
-  fai: { label: 'FAI estricto', reviews: 2, door: 'fd', gpsRule: 'rejump', exitRule: 'rejump' },
+  arg: { label: 'Argentina (club y entrenamiento)', reviews: 1, door: 'device', gpsRule: 'warn', exitRule: 'warn', female: true, teams: true },
+  fai: { label: 'FAI estricto', reviews: 2, door: 'fd', gpsRule: 'rejump', exitRule: 'rejump', female: true, teams: true },
+  ca: { label: 'Campeonato Argentino', reviews: 1, door: 'device', gpsRule: 'rejump', exitRule: 'rejump', female: false, teams: false, doorMarginS: 5 },
 } as const;
 
-export const DOOR_LABELS = { fd: 'Flight Director a bordo', device: 'Dispositivo: cronómetro y cámara', none: 'Sin control de salidas' } as const;
+/** Event fields a profile also fills in the form (they can be changed afterwards). */
+export const PROFILE_EVENT: Partial<Record<keyof typeof JUDGING_PROFILES, { minHz: number; rounds: number }>> = {
+  fai: { minHz: 5, rounds: 3 },
+  ca: { minHz: 4, rounds: 2 },
+};
+
+export const DOOR_LABELS = { fd: 'Flight Director a bordo', device: 'Reloj de salida', none: 'Sin control de salidas' } as const;
 
 export function judgingOf(raw: Record<string, unknown> | null | undefined): Judging {
-  const profile = raw?.profile === 'fai' || raw?.profile === 'custom' ? raw.profile : 'arg';
-  const base = JUDGING_PROFILES[profile === 'custom' ? 'arg' : profile];
+  const profile = raw?.profile === 'fai' || raw?.profile === 'ca' || raw?.profile === 'custom' ? raw.profile : 'arg';
+  const { label: _label, ...base } = JUDGING_PROFILES[profile === 'custom' ? 'arg' : profile];
   const m = Number(raw?.doorMarginS);
-  return { ...base, ...(raw as object), profile, doorMarginS: m >= 0 ? m : DOOR_MARGIN_S } as Judging;
+  // Stored only when turned off; profile 'ca' has them off by default.
+  const on = (k: 'female' | 'teams') => (raw?.[k] == null ? base[k] : raw[k] !== false);
+  return { ...base, ...(raw as object), profile, doorMarginS: m >= 0 ? m : DOOR_MARGIN_S, female: on('female'), teams: on('teams') } as Judging;
 }
 
 // ---------- form values ----------
@@ -51,7 +62,7 @@ export function judgingOf(raw: Record<string, unknown> | null | undefined): Judg
 export interface EventFormValues {
   id: string | null;
   name: string; date: string; mode: EventMode; rounds: string; teamSize: string; dz: string; units: 'm' | 'ft';
-  elev: string; top: string; bottom: string; exitMin: string; exitMax: string;
+  elev: string; top: string; bottom: string; exitMin: string; exitMax: string; minHz: string;
   lane: boolean; laneWidth: string; sepCheck: boolean; refs: string; pilotUploads: boolean;
   judging: Judging; jumpRun: JumpRun | null;
 }
@@ -67,7 +78,7 @@ export function formValuesOf(ev: EventRow | null, today: string): EventFormValue
     // A new event has no elevation yet: it is required (it defines the height above ground, 2.1 and 2.2).
     elev: ev && (ev.cfg as Record<string, unknown>).elev != null ? altitudeIn(cfg.elev, ft) : '',
     top: altitudeIn(cfg.top, ft), bottom: altitudeIn(cfg.bottom, ft),
-    exitMin: altitudeIn(cfg.exitMin, ft), exitMax: altitudeIn(cfg.exitMax, ft),
+    exitMin: altitudeIn(cfg.exitMin, ft), exitMax: altitudeIn(cfg.exitMax, ft), minHz: String(cfg.minHz),
     lane: ev ? ev.lane : true, laneWidth: String(cfg.laneWidth), sepCheck: ev ? ev.sep_check : true, pilotUploads: ev?.pilot_uploads ?? false,
     refs: refs.map((r) => `${r.name}, ${r.lat}, ${r.lon}`).join('\n'),
     judging: judgingOf(ev?.judging), jumpRun: ev?.jump_run ?? null,
@@ -132,12 +143,16 @@ export function parseEventSettings(f: Record<string, string | undefined>): Event
   if (!(top > bottom)) throw new SettingsError('El límite superior de la ventana tiene que ser mayor que el inferior.');
   const laneWidth = Math.round(num(f.laneWidth, DEFAULT_CFG.laneWidth));
   if (!(laneWidth >= 100 && laneWidth <= 2000)) throw new SettingsError('El ancho del carril tiene que estar entre 100 y 2000 m.');
+  // 3.1.1: 5 Hz (FAI). Configurable per event (Campeonato Argentino: 4 Hz).
+  const minHz = num(f.minHz, DEFAULT_CFG.minHz);
+  if (!(minHz >= 1 && minHz <= 25)) throw new SettingsError('El GPS mínimo tiene que estar entre 1 y 25 Hz.');
   const name = (f.name ?? '').trim();
   if (!name) throw new SettingsError('Poné un nombre para la jornada.');
   const date = /^\d{4}-\d\d-\d\d$/.test(f.date ?? '') ? f.date! : null;
-  const profile = f.profile === 'fai' || f.profile === 'custom' ? f.profile : 'arg';
+  const profile = f.profile === 'fai' || f.profile === 'ca' || f.profile === 'custom' ? f.profile : 'arg';
   const doorMargin = num(f.doorMargin, DOOR_MARGIN_S);
   if (!(doorMargin >= 0 && doorMargin <= 60)) throw new SettingsError('El margen del reloj de puerta tiene que estar entre 0 y 60 s.');
+  const pdef = JUDGING_PROFILES[profile === 'custom' ? 'arg' : profile], female = f.female === '1', teams = f.teams === '1';
   const pick = <T extends string>(v: string | undefined, ok: readonly T[], def: T): T => (ok.includes(v as T) ? (v as T) : def);
   return {
     name, date, dz: (f.dz ?? '').trim(), mode: f.mode === 'competition' ? 'competition' : 'free',
@@ -150,6 +165,8 @@ export function parseEventSettings(f: Record<string, string | undefined>): Event
       // Lane width in metres (FAI 2.2: 600). Stored only when it differs, so saving an FAI event does not change its cfg.
       // The penalty bands stay as in 5.6.2, measured from the lane edge.
       ...(laneWidth !== DEFAULT_CFG.laneWidth ? { laneWidth } : {}),
+      // Same: stored only when it differs from the FAI 5 Hz, so FAI events and backups do not change.
+      ...(minHz !== DEFAULT_CFG.minHz ? { minHz } : {}),
     },
     judging: {
       profile,
@@ -159,6 +176,9 @@ export function parseEventSettings(f: Record<string, string | undefined>): Event
       exitRule: pick(f.exitRule, ['rejump', 'warn'] as const, 'warn'),
       // Stored only when it differs, so saving an event does not change its judging.
       ...(doorMargin !== DOOR_MARGIN_S ? { doorMarginS: doorMargin } : {}),
+      // Rankings: stored only when they differ from the profile (on by default, as in the events before this option).
+      ...(female !== pdef.female ? { female } : {}),
+      ...(teams !== pdef.teams ? { teams } : {}),
     },
   };
 }
@@ -175,12 +195,16 @@ export function cfgLine(ev: EventSummary): string {
 
 export const judgingLabel = (J: Judging) => (J.profile === 'custom' ? 'Personalizado' : JUDGING_PROFILES[J.profile].label);
 
+/** 3.1.1: the event's minimum GPS rate (FAI 5 Hz). */
+export const minHzOf = (ev: Pick<EventRow, 'cfg'>) => ({ ...DEFAULT_CFG, ...(ev.cfg as Partial<typeof DEFAULT_CFG>) }).minHz;
+
 /** Differences with the FAI 2026 rules for this event (profileDiffs in the previous platform). */
 export function profileDiffs(ev: EventSummary): string[] {
   const J = judgingOf(ev.judging), F = JUDGING_PROFILES.fai, c = { ...DEFAULT_CFG, ...(ev.cfg as Partial<typeof DEFAULT_CFG>) }, out: string[] = [];
   if (J.reviews !== F.reviews) out.push(`${J.reviews} revisión por salto (FAI: 2 jueces)`);
   if (J.door !== F.door) out.push('salidas: ' + DOOR_LABELS[J.door].toLowerCase());
-  if (J.gpsRule !== F.gpsRule) out.push('GPS de menos de 5 Hz o SEP alto: aviso, no re-salto');
+  if (J.gpsRule !== F.gpsRule) out.push(`GPS de menos de ${c.minHz} Hz o SEP alto: aviso, no re-salto`);
+  if (c.minHz !== DEFAULT_CFG.minHz) out.push(`GPS mínimo ${String(c.minHz).replace('.', ',')} Hz (FAI: ${DEFAULT_CFG.minHz} Hz)`);
   if (J.exitRule !== F.exitRule) out.push('salida fuera de 3200–3353 m: aviso, no re-salto');
   if (Math.abs(c.top - 2500) > 1 || Math.abs(c.bottom - 1500) > 1) out.push(`ventana ${Math.round(c.top)}–${Math.round(c.bottom)} m`);
   if (Math.abs(c.exitMin - 3200) > 1 || Math.abs(c.exitMax - 3353) > 1) out.push(`salida ${Math.round(c.exitMin)}–${Math.round(c.exitMax)} m`);

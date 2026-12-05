@@ -37,8 +37,9 @@ export default async function StandingsPage({ params, searchParams }: { params: 
   const door = await loadDoor(supabase, id, jumps);
   const rounds = roundsShown(ev, st);
   const tasks = TASKS.filter((t) => rounds[t].length);
-  const female = femaleRows(st, pilot);
-  const teams = teamRows(ev, st, pilot);
+  const J = judgingOf(ev.judging); // only the rankings turned on for the event
+  const female = J.female ? femaleRows(st, pilot) : [];
+  const teams = J.teams ? teamRows(ev, st, pilot) : [];
   const views: [string, string][] = [['general', 'General'], ...(female.length ? [['female', 'Femenina'] as [string, string]] : []),
     ...(teams.length ? [['team', 'Equipos'] as [string, string]] : []), ...tasks.map((t) => [t, TASK_LABEL[t]] as [string, string])];
   const current = views.some(([v]) => v === view) ? view : 'general';
@@ -59,9 +60,9 @@ export default async function StandingsPage({ params, searchParams }: { params: 
     if (!j) return <span className="muted">·</span>;
     const s = jumpStatus(ev, j);
     return (
-      <Link className={'cell' + (j._isBest ? ' best' : '')} href={`/admin/events/${id}/jumps/${jid(j)}`} title={s.label}>
+      <Link className={'cell' + (j._isBest ? ' best' : '')} href={`/admin/events/${id}/jumps/${jid(j)}`} title={j._invalid ? `${s.label}. ${String(j._invalid)}` : s.label}>
         <span><b>{j.ok ? fmtTask(t, j._result) : '0'}</b><i className={`st st-${s.code}`} aria-hidden="true" /><span className="sr-only">{s.label}</span></span>
-        <small>{j._pen ? <span className="pen">−{j._pen}% · </span> : null}{fmt(j._points, 1)}%</small>
+        <small>{j._invalid ? <span className="pen">sin precisión · </span> : j._pen ? <span className="pen">−{j._pen}% · </span> : null}{fmt(j._points, 1)}%</small>
       </Link>
     );
   };

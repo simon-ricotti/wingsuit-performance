@@ -7,7 +7,7 @@ import type { PilotInfo } from '../standings/views';
 
 const EVENT_COLS = 'id, name, date, dz, mode, rounds, team_size, units, lane, sep_check, refs, cfg, judging, validated, tiebreak, team_pick, published';
 // Everything standings and penalties use (5.10, effectivePenalties); no notes, uploader or file data.
-const JUMP_COLS = 'event_id, pilot_id, task, round, ok, time, distance, speed, t_exit, lane_pen, lane_outside, lane_dev, lane_decision, pen_manual, sep_violation, sep_apply, sep_min, exit_pen, flag_decision, void';
+const JUMP_COLS = 'event_id, pilot_id, task, round, ok, time, distance, speed, t_exit, lane_pen, lane_outside, lane_dev, lane_decision, pen_manual, sep_violation, sep_apply, sep_min, exit_pen, flag_decision, void, flags'; // flags: 3.3, a file without accuracy data scores zero in competition
 
 export async function publishedEvents() {
   const { data } = await createAdminClient().from('events').select('id, name, date, dz').eq('published', true).order('date', { ascending: false, nullsFirst: false });

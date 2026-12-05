@@ -19,7 +19,7 @@ export default function ScoringPage() {
         <h2>Validación y penalidades</h2>
         <ul>
           <li><b>Ventana de validación:</b> empieza 9 s después de que la velocidad vertical llega por primera vez a 10 m/s y termina 20 m por debajo de la ventana (2.2).</li>
-          <li><b>Precisión:</b> el GPS debe registrar a 5 Hz o más y cada muestra de la ventana de validación debe tener SEP menor a 10 m (3.1.1, 5.7.4). Si no, el salto queda marcado: en competencia corresponde re-salto.</li>
+          <li><b>Precisión:</b> el GPS debe registrar a 5 Hz o más y cada muestra de la ventana de validación debe tener SEP menor a 10 m (3.1.1, 5.7.4). Si no, el salto queda marcado: en competencia corresponde re-salto. La jornada puede pedir otra frecuencia mínima (el Campeonato Argentino pide 4 Hz) y lo muestra como diferencia con la FAI. En modo competencia, un archivo que no informa su precisión (hAcc y vAcc: por ejemplo GPX, KML o un CSV sin esas columnas) no es válido: no se acepta al cargarlo y, si ya estaba cargado, vale cero (3.3).</li>
           <li><b>Carril:</b> 600 m de ancho (la jornada puede usar otro ancho, y lo muestra como diferencia con la FAI), centrado en la recta que va desde la posición al inicio de la validación hasta el punto de referencia asignado (2.2). Salirse menos de 150 m resta 10%; entre 150 y 300 m, 20%; más de 300 m, 50% la primera vez y cero las siguientes (5.6.2).</li>
           <li><b>Separación:</b> pasar a menos de 150 m de otro competidor entre el inicio de la validación y la apertura da cero (5.6.3).</li>
         </ul>
@@ -30,18 +30,19 @@ export default function ScoringPage() {
           <li>El puntaje de cada tarea es el promedio de sus rondas voladas; el total es la suma de las tres tareas, redondeado a un decimal (5.10.3 a 5.10.5).</li>
         </ul>
         <h2>Modo competencia y modo libre</h2>
-        <p>Los dos puntúan igual. En competencia las rondas son fijas, con una tarea de cada tipo, y se indica qué rondas están completas (5.4.3). En modo libre se carga cualquier salto en la ronda que quieras.</p>
+        <p>Los dos puntúan igual, salvo los archivos sin dato de precisión, que en competencia no son válidos. En competencia las rondas son fijas, con una tarea de cada tipo, y se indica qué rondas están completas (5.4.3). En modo libre se carga cualquier salto en la ronda que quieras.</p>
         <h2>Perfiles de juzgamiento y revisión</h2>
         <ul>
           <li><b>FAI estricto:</b> dos jueces revisan cada salto (7.1.2); un GPS de menos de 5 Hz, una muestra con SEP de 10 m o más o una salida fuera de 3200–3353 m piden la decisión del juez: validar o conceder re-salto (3.1.1, 5.4.5, 5.4.6, 5.7.4); las salidas las controla un Flight Director a bordo (4.1.3).</li>
-          <li><b>Argentina (club y entrenamiento):</b> una revisión por salto, esos casos se marcan pero se puntúan, y las salidas se controlan con cronómetro y cámara. Cada punto se puede cambiar por jornada, y la jornada muestra siempre en qué difiere del reglamento FAI.</li>
+          <li><b>Campeonato Argentino:</b> una revisión por salto; un GPS de menos de 4 Hz, un SEP alto o una salida fuera de rango piden la decisión del juez (validar o re-salto); las salidas se controlan con el reloj de salida; 2 rondas y sin clasificación femenina ni por equipos.</li>
+          <li><b>Argentina (club y entrenamiento):</b> una revisión por salto, esos casos se marcan pero se puntúan, y las salidas se controlan con el reloj de salida. Cada punto se puede cambiar por jornada, y la jornada muestra siempre en qué difiere del reglamento FAI.</li>
           <li><b>Lo que propone la plataforma y lo que decide el juez:</b> la penalidad de carril es una propuesta. Si el desvío queda a menos de 15 m de un cambio de nivel (el borde del carril, 150 o 300 m afuera; con 600 m: 300, 450 o 600 m del eje), el juez tiene que confirmarla. El juez también puede corregir el inicio del carril y decide si aplica el cero por separación, si hubo salida fuera de tiempo y si corresponde re-salto.</li>
           <li><b>Validación:</b> una tarea se valida cuando todos sus saltos están revisados (5.4.2). Si después cambia un salto, la tarea vuelve a quedar provisoria.</li>
           <li><b>Registro:</b> cada carga, reemplazo, decisión, firma y validación queda en el historial con fecha y el usuario de quien lo hizo; las firmas de revisión son de usuarios con rol de juez, y dos firmas son siempre de dos usuarios distintos. Un salto reemplazado, por ejemplo por un re-salto, queda archivado.</li>
         </ul>
         <h2>Clasificaciones, desempate y orden de salida</h2>
         <ul>
-          <li><b>Clasificaciones:</b> general, por tarea (tiempo, distancia, velocidad), femenina y por equipos (5.1.1, 8.5.1). La femenina usa los mismos puntajes que la general, ordenados entre las pilotos de la categoría (5.1.4, 5.10.9). Un equipo suma el total de sus integrantes (5.10.10); son 3 por equipo y, si hay más, se nominan 3 (8.4). Una clasificación con menos de cuatro participantes no entrega medallas (5.1.2).</li>
+          <li><b>Clasificaciones:</b> general, por tarea (tiempo, distancia, velocidad), femenina y por equipos (5.1.1, 8.5.1); cada jornada puede desactivar la femenina y la de equipos, y entonces no aparecen en los resultados, el acta ni la planilla. La femenina usa los mismos puntajes que la general, ordenados entre las pilotos de la categoría (5.1.4, 5.10.9). Un equipo suma el total de sus integrantes (5.10.10); son 3 por equipo y, si hay más, se nominan 3 (8.4). Una clasificación con menos de cuatro participantes no entrega medallas (5.1.2).</li>
           <li><b>Desempate:</b> un empate en los tres primeros puestos se define con un salto de desempate en una tarea sorteada (5.10.6.1). Si sigue empatado, o en cualquier otro puesto, los pilotos comparten el puesto (5.10.6.2, 5.10.6.3).</li>
           <li><b>Orden de salida:</b> el orden de las tareas se sortea (5.4.8). La ronda 1 sale en orden inverso a la clasificación de la última competencia y los que no participaron salen primero, en orden sorteado (5.5.2). Después de la ronda 1 se recalcula con la clasificación de la jornada; después de la ronda 2 es opcional (5.5.3). Entre tareas rotan las pasadas y el orden dentro de cada pasada (5.5.6).</li>
         </ul>

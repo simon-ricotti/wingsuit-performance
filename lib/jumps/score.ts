@@ -2,7 +2,7 @@
 // the official score). Ports jumpDoc, checkSeparation and recalcEvent from legacy/src/app.js with the
 // same results; tests/jumps.test.ts compares both output by output.
 import {
-  DEFAULT_CFG, minSeparation, scoreJump,
+  DEFAULT_CFG, es, minSeparation, scoreJump,
   type JumpRecord, type RefPoint, type ScoreConfig, type ScoreResult, type TrackPoint,
 } from '../engine';
 import type { EventRow, JumpRow } from '../data/rows';
@@ -34,13 +34,25 @@ export interface JumpMeta {
   device?: string; fileName?: string; uploadedAt?: number; fileHash?: string | null; fileSize?: number | null; uploadedBy?: string | null;
 }
 
-/** Score → stored jump fields (jumpDoc in the previous platform, verbatim). */
+/** 3.3: in competition a file must report its accuracy (hAcc/vAcc); without it (GPX, KML, plain CSV) it is not valid. */
+export const NO_ACCURACY = 'Archivo sin dato de precisión: no es válido en competencia (3.3).';
+export const lacksAccuracy = (flags: unknown) => Array.isArray(flags) && flags.some((f) => (f as { code?: string })?.code === 'sin_sep');
+export const invalidInEvent = (ev: { mode?: string | null }, j: { ok?: boolean; flags?: unknown }) => ev.mode === 'competition' && !!j.ok && lacksAccuracy(j.flags);
+
+/** 3.1.1 with a minimum other than the FAI's 5 Hz: the warning names the competition's, not the FAI's (the engine stays as the previous platform). */
+function eventFlags(sc: ScoreResult): ScoreResult['flags'] {
+  const flags = sc.flags || [];
+  if (!sc.cfg || sc.cfg.minHz === DEFAULT_CFG.minHz) return flags;
+  return flags.map((f) => (f.code === 'hz' ? { ...f, text: 'El GPS registró a ' + es(sc.hz) + ' Hz; la competencia exige al menos ' + es(sc.cfg.minHz) + ' Hz (3.1.1).' } : f));
+}
+
+/** Score → stored jump fields (jumpDoc in the previous platform, verbatim, but for the Hz warning of a non-FAI minimum). */
 export function jumpDoc(sc: ScoreResult, meta: JumpMeta): JumpRecord {
   return {
     pilotId: meta.pilotId, task: meta.task, round: +meta.round, ok: !!sc.ok,
     time: sc.ok ? +sc.time!.toFixed(4) : 0, distance: sc.ok ? +sc.distance!.toFixed(3) : 0, speed: sc.ok ? +sc.speed!.toFixed(4) : 0,
     exitAgl: Math.round(sc.exitAgl as number), tExit: sc.tExit, tVal: sc.tVal, tTop: sc.tTop, tBot: sc.tBot, tDeploy: sc.tDeploy,
-    hz: sc.hz, sepMax: sc.sepMax, flags: sc.flags || [],
+    hz: sc.hz, sepMax: sc.sepMax, flags: eventFlags(sc),
     refIdx: meta.refIdx == null ? null : meta.refIdx,
     laneDev: sc.lane ? sc.lane.dev : null, laneOutside: sc.lane ? sc.lane.outside : null, lanePen: sc.lane ? sc.lane.penalty : 0,
     sepMin: null, sepWith: null, sepViolation: false,

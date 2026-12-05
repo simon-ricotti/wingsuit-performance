@@ -2,6 +2,7 @@
 // Ports tabTable/classView/teamTable and jumpStatus/pendingDecisions from legacy/src/app.js.
 import { DEFAULT_CFG, roundHalfUp, standings, TASKS, type JumpRecord, type StandingRow, type Standings, type Task } from '../engine';
 import { judgingOf } from '../events/settings';
+import { invalidInEvent, NO_ACCURACY } from '../jumps/score';
 import type { EventRow } from '../data/rows';
 
 export type Ranked<T> = T & { _rank: number };
@@ -14,9 +15,14 @@ export function reRank<T>(rows: T[], key: (r: T) => string | number): Ranked<T>[
 }
 
 /** Standings of an event; jumps are copied (the engine adds `_` fields). */
-export function eventStandings(ev: Pick<EventRow, 'tiebreak'>, jumps: JumpRecord[]): { st: Standings; jumps: JumpRecord[] } {
+export function eventStandings(ev: Pick<EventRow, 'tiebreak'> & { mode?: EventRow['mode'] }, jumps: JumpRecord[]): { st: Standings; jumps: JumpRecord[] } {
   const copy = jumps.map((j) => ({ ...j }));
-  return { st: standings(copy, null, { tiebreak: ev.tiebreak as { task?: string } | null }), jumps: copy };
+  // 3.3: in competition, a jump whose file has no accuracy data scores zero (also those loaded before this rule).
+  const invalid = copy.filter((j) => invalidInEvent(ev, j));
+  for (const j of invalid) { j.ok = false; j._invalid = NO_ACCURACY; }
+  const st = standings(copy, null, { tiebreak: ev.tiebreak as { task?: string } | null });
+  for (const j of invalid) j._penWhy = [NO_ACCURACY, j._penWhy].filter(Boolean).join('. ');
+  return { st, jumps: copy };
 }
 
 /** Rounds shown per task: the flown ones plus, in competition, every scheduled round. */

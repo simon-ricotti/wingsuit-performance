@@ -8,6 +8,7 @@ import { TASKS, type Task } from '@/lib/engine';
 import { cfgLine } from '@/lib/events/settings';
 import { roundLabel, TASK_LABEL, TASK_UNIT } from '@/lib/jumps/score';
 import { eventStandings, femaleRows, fmt, fmtTask, roundsShown, teamRows, type PilotInfo } from '@/lib/standings/views';
+import { judgingOf } from '@/lib/events/settings';
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -31,7 +32,8 @@ export default async function PublicEventPage({ params }: { params: Promise<{ id
   const rounds = roundsShown(ev, st), tasks = TASKS.filter((t) => rounds[t].length);
   const validated = (ev.validated ?? {}) as Record<string, unknown>;
   const provisional = [...new Set(jumps.map((j) => `${j.task}|${j.round}`))].filter((k) => !validated[k]);
-  const female = femaleRows(st, pilot), teams = teamRows(ev, st, pilot).filter((t) => t._rank);
+  const J = judgingOf(ev.judging); // only the rankings turned on for the event
+  const female = J.female ? femaleRows(st, pilot) : [], teams = J.teams ? teamRows(ev, st, pilot).filter((t) => t._rank) : [];
   const tbTask = (ev.tiebreak as { task?: Task } | null)?.task;
 
   return (

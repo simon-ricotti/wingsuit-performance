@@ -25,8 +25,9 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   const validated = (ev.validated ?? {}) as Record<string, unknown>;
   const provisional = [...new Set(jumps.map((j) => `${j.task}|${j.round}`))].filter((k) => !validated[k]);
   const diffs = profileDiffs(ev);
-  const female = femaleRows(st, pilot);
-  const teams = teamRows(ev, st, pilot).filter((t) => t._rank);
+  const J = judgingOf(ev.judging); // only the rankings turned on for the event
+  const female = J.female ? femaleRows(st, pilot) : [];
+  const teams = J.teams ? teamRows(ev, st, pilot).filter((t) => t._rank) : [];
   const tbTask = (ev.tiebreak as { task?: Task } | null)?.task;
   const label = (k: string) => `${TASK_LABEL[k.split('|')[0] as Task]} ${roundLabel(+k.split('|')[1])}`;
   const now = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });

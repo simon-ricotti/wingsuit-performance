@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { saveEvent } from './actions';
-import { DOOR_LABELS, JUDGING_PROFILES, metresToFeet, parseRefs, toMetres, type EventFormValues, type Judging } from '@/lib/events/settings';
+import { DOOR_LABELS, JUDGING_PROFILES, PROFILE_EVENT, metresToFeet, parseRefs, toMetres, type EventFormValues, type Judging } from '@/lib/events/settings';
 import type { RefPoint } from '@/lib/engine';
 import { SatMap } from '@/app/ui/sat-map';
 import { PLAN_KEY } from '@/app/jump-run/planner';
@@ -16,6 +16,9 @@ export function EventForm({ initial, jumps }: { initial: EventFormValues; jumps:
   const [units, setUnits] = useState(initial.units);
   const [alts, setAlts] = useState(() => Object.fromEntries(ALT_FIELDS.map((k) => [k, initial[k]])) as Record<(typeof ALT_FIELDS)[number], string>);
   const [judging, setJudging] = useState<Judging>(initial.judging);
+  const [rounds, setRounds] = useState(initial.rounds);
+  const [minHz, setMinHz] = useState(initial.minHz);
+  const [doorMargin, setDoorMargin] = useState(String(initial.judging.doorMarginS).replace('.', ','));
   const [refsText, setRefsText] = useState(initial.refs);
   const lockedRefs = initial.refs.split('\n').filter((l) => l.trim()).length; // saved points (locked when there are jumps)
   const [jumpRun, setJumpRun] = useState(initial.jumpRun);
@@ -43,7 +46,13 @@ export function EventForm({ initial, jumps }: { initial: EventFormValues; jumps:
   }
 
   function changeProfile(p: Judging['profile']) {
-    setJudging((j) => (p === 'custom' ? { ...j, profile: p } : { ...JUDGING_PROFILES[p], profile: p, doorMarginS: j.doorMarginS }));
+    if (p === 'custom') { setJudging((j) => ({ ...j, profile: p })); return; }
+    const { label: _l, ...pj } = JUDGING_PROFILES[p];
+    setJudging((j) => ({ ...j, ...pj, profile: p }));
+    if ('doorMarginS' in pj) setDoorMargin(String(pj.doorMarginS));
+    // The profile also fills these event fields; they can be changed afterwards.
+    const ev = PROFILE_EVENT[p];
+    if (ev) { setMinHz(String(ev.minHz)); setRounds(String(ev.rounds)); }
   }
   const setJ = <K extends keyof Judging>(k: K, v: Judging[K]) => setJudging((j) => ({ ...j, [k]: v, profile: 'custom' }));
 
@@ -67,8 +76,7 @@ export function EventForm({ initial, jumps }: { initial: EventFormValues; jumps:
             <option value="competition">Competencia: rondas fijas de 3 tareas</option>
           </select>
         </label>
-        <label className="field">Rondas (modo competencia)<input name="rounds" inputMode="numeric" defaultValue={initial.rounds} /></label>
-        <label className="field">Integrantes por equipo (FAI 8.4: 3)<input name="teamSize" inputMode="numeric" defaultValue={initial.teamSize} /></label>
+        <label className="field">Rondas (modo competencia)<input name="rounds" inputMode="numeric" value={rounds} onChange={(e) => setRounds(e.target.value)} /></label>
         <Select name="pilotUploads" label="Carga de saltos por los pilotos" initial={initial.pilotUploads ? '1' : '0'}
           options={[['0', 'Solo jueces y organizador'], ['1', 'Cada piloto puede cargar los suyos']]} />
       </div>
@@ -95,6 +103,9 @@ export function EventForm({ initial, jumps }: { initial: EventFormValues; jumps:
         <label className="field">Ancho del carril (m, FAI: 600)
           <input name="laneWidth" inputMode="numeric" value={laneWidth} onChange={(e) => setLaneWidth(e.target.value)} />
         </label>
+        <label className="field">GPS mínimo (Hz, FAI 3.1.1: 5)
+          <input name="minHz" inputMode="decimal" value={minHz} onChange={(e) => setMinHz(e.target.value)} />
+        </label>
         <Select name="sepCheck" label="Separación entre competidores" initial={initial.sepCheck ? '1' : '0'}
           options={[['1', 'Cero si pasan a menos de 150 m'], ['0', 'No evaluar']]} />
       </div>
@@ -120,6 +131,7 @@ export function EventForm({ initial, jumps }: { initial: EventFormValues; jumps:
           <select name="profile" value={judging.profile} onChange={(e) => changeProfile(e.target.value as Judging['profile'])}>
             <option value="arg">{JUDGING_PROFILES.arg.label}</option>
             <option value="fai">{JUDGING_PROFILES.fai.label}</option>
+            <option value="ca">{JUDGING_PROFILES.ca.label}</option>
             <option value="custom">Personalizado</option>
           </select>
         </label>
@@ -135,10 +147,10 @@ export function EventForm({ initial, jumps }: { initial: EventFormValues; jumps:
           </select>
         </label>
         <label className="field">Margen del reloj de puerta (s)
-          <input name="doorMargin" inputMode="decimal" defaultValue={String(initial.judging.doorMarginS).replace('.', ',')} />
+          <input name="doorMargin" inputMode="decimal" value={doorMargin} onChange={(e) => setDoorMargin(e.target.value)} />
           <small className="muted">En el registro del reloj se marcan «a revisar» las salidas que se corren más que esto. Solo señala: no penaliza.</small>
         </label>
-        <label className="field">GPS de menos de 5 Hz o SEP de 10 m o más
+        <label className="field">GPS por debajo del mínimo o SEP de 10 m o más
           <select name="gpsRule" value={judging.gpsRule} onChange={(e) => setJ('gpsRule', e.target.value as Judging['gpsRule'])}>
             <option value="rejump">El juez decide: validar o re-salto (FAI)</option>
             <option value="warn">Solo aviso, se puntúa igual</option>
@@ -150,6 +162,16 @@ export function EventForm({ initial, jumps }: { initial: EventFormValues; jumps:
             <option value="warn">Solo aviso, se puntúa igual</option>
           </select>
         </label>
+      </div>
+
+      <h2>Clasificaciones</h2>
+      <p className="sub small">La general y la de cada tarea se muestran siempre. Las que apagues no aparecen en los resultados, el acta ni la planilla.</p>
+      <div className="grid">
+        <label className="chk"><input type="checkbox" name="female" value="1" checked={judging.female} onChange={(e) => setJ('female', e.target.checked)} /> Clasificación femenina</label>
+        <label className="chk"><input type="checkbox" name="teams" value="1" checked={judging.teams} onChange={(e) => setJ('teams', e.target.checked)} /> Clasificación por equipos</label>
+        {judging.teams
+          ? <label className="field">Integrantes por equipo (FAI 8.4: 3)<input name="teamSize" inputMode="numeric" defaultValue={initial.teamSize} /></label>
+          : <input type="hidden" name="teamSize" value={initial.teamSize} />}
       </div>
 
       {state.error && <p className="error">{state.error}</p>}

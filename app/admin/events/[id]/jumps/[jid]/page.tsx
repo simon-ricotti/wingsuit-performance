@@ -55,7 +55,7 @@ export default async function JumpPage({ params }: { params: Promise<{ id: strin
       refs: ev.lane ? refs.map((r) => (r as RefPoint & { name?: string }).name ?? '') : [], refIdx: str(j.refIdx),
       label: `Carril: propuesta ${j.lanePen} % (${fmt(j.laneOutside as number, 0)} m afuera)${atEdge ? ', al límite' : ''}` },
     sep: { show: !!j.sepViolation, value: j.sepApply == null ? '' : j.sepApply ? 'yes' : 'no', label: `Separación: ${fmt(j.sepMin as number, 0)} m de ${name(String(j.sepWith))}` },
-    exit: { show: J.door !== 'none', value: str(j.exitPen ?? 0), label: `Salida, según ${J.door === 'fd' ? 'el Flight Director' : 'el cronómetro y el video'}`,
+    exit: { show: J.door !== 'none', value: str(j.exitPen ?? 0), label: `Salida, según ${J.door === 'fd' ? 'el Flight Director' : 'el reloj de salida'}`,
       // Campeonato Argentino 5.7: 50 % the first time, 100 % the next ones. Only a count: the judge chooses.
       hint: `Salidas fuera de tiempo ya penalizadas a este piloto en otros saltos de la jornada: ${prevExitPens}. Campeonato Argentino 5.7: 50 % la primera vez, 100 % las siguientes.` },
     manual: str(j.penManual), notes: str(j.notes),
@@ -69,6 +69,7 @@ export default async function JumpPage({ params }: { params: Promise<{ id: strin
         <span className={'pill' + (status.code === 'ok' ? ' good' : status.code === 'pending' ? '' : ' warn')}>{status.label}</span>
       </div>
 
+      {j._invalid ? <p className="note warn"><b>No válido: cero.</b> {String(j._invalid)} El archivo no trae hAcc/vAcc (por ejemplo GPX, KML o un CSV sin esas columnas); en modo libre se puntuaría.</p> : null}
       <JumpResult jump={j} units={ev.units} exitMin={cfg.exitMin} exitMax={cfg.exitMax} pilotName={name} />
       <p className="sub">Resultado: <b>{j.void ? 'anulado' : `${fmtTask(task, j._result)} ${TASK_UNIT[task as keyof typeof TASK_UNIT]}`}</b>
         {!j.void && ` (${fmt(j._points, 1)} % del mejor de la ronda)`}{j._pen ? ` con penalidad de ${j._pen} %. ${j._penWhy}` : ''}</p>

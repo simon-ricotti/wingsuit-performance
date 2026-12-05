@@ -81,7 +81,7 @@ export default function JudgingPage() {
         <li>Prohibida toda modificación que cambie la aerodinámica: la primera vez, cero; la segunda, descalificación (5.8.2, 5.8.6.1). Prohibidos propulsión y pesos agregados o removibles: peso base con todo el equipo y controles al azar con ±2 kg (3.2.3, 5.8.7).</li>
         <li><b>Panel Asesor de Competidores:</b> se lo consulta la primera vez que aparece un tipo nuevo de modificación; la decisión final es del panel de jueces (5.9).</li>
       </ul>
-      <InSystem>esto se controla fuera del software. El sistema lee el GPS de cada salto y avisa si grabó a menos de 5 Hz o con SEP alto; el traje se registra en la ficha del piloto.</InSystem>
+      <InSystem>esto se controla fuera del software. El sistema lee el GPS de cada salto y avisa si grabó a menos de la frecuencia mínima de la jornada (FAI 5 Hz; el Campeonato Argentino pide 4 Hz) o con SEP alto, y en modo competencia no acepta archivos sin dato de precisión (3.3); el traje se registra en la ficha del piloto.</InSystem>
 
       <h2 id="salto">El salto: avión, pasada y salida</h2>
       <p>La pasada es perpendicular al viento y a barlovento; se sale entre 3200 y 3353 m, con al menos 600 m de separación horizontal entre competidores, y cada uno gira hacia su punto de referencia (5.4.5, 5.4.6, 5.5.1, 5.5.4).</p>
@@ -144,7 +144,7 @@ export default function JudgingPage() {
         </tbody>
       </table>
       <p>Si varios que re-saltan en la misma pasada tenían el mismo punto, uno lo conserva por sorteo y los demás reciben otro por sorteo (5.5.7.1).</p>
-      <InSystem>con perfil <i>FAI estricto</i>, un GPS de menos de 5 Hz, un SEP alto o una salida fuera de rango dejan el salto con una decisión pendiente: <i>Validar el salto</i> o <i>Conceder re-salto</i>, que lo anula. El re-salto se carga como un salto nuevo en la misma tarea y ronda: reemplaza al anterior, que queda archivado. Un cero por equipo, audible o PLD se pone con la penalidad a mano (Cero) y una nota que explique el motivo.</InSystem>
+      <InSystem>con perfil <i>FAI estricto</i> o <i>Campeonato Argentino</i>, un GPS por debajo de la frecuencia mínima de la jornada, un SEP alto o una salida fuera de rango dejan el salto con una decisión pendiente: <i>Validar el salto</i> o <i>Conceder re-salto</i>, que lo anula. El re-salto se carga como un salto nuevo en la misma tarea y ronda: reemplaza al anterior, que queda archivado. Un cero por equipo, audible o PLD se pone con la penalidad a mano (Cero) y una nota que explique el motivo.</InSystem>
 
       <h2 id="puntaje">Puntaje y clasificación</h2>
       <ol>
@@ -201,7 +201,7 @@ export default function JudgingPage() {
       <ul>
         <li>¿Es el archivo de ese piloto, esa tarea y esa ronda, con el punto de referencia que le asignaron?</li>
         <li>¿La salida está entre 3200 y 3353 m? Si no: re-salto (o el piloto aceptó el resultado de una salida baja).</li>
-        <li>¿El GPS grabó a 5 Hz o más y con SEP menor a 10 m en toda la validación? Si no: re-salto.</li>
+        <li>¿El GPS grabó a la frecuencia mínima de la jornada (FAI: 5 Hz) o más y con SEP menor a 10 m en toda la validación? Si no: re-salto.</li>
         <li>¿El carril está bien medido? Mirá el mapa: punto de referencia, inicio del carril y máximo desvío.</li>
         <li>¿Pasó a menos de 150 m de otro? Decidí el cero y si va al Panel de Seguridad.</li>
         <li>¿Hubo algo fuera del GPS (separación en la puerta, audible, equipo)? Penalidad a mano con una nota.</li>
@@ -211,12 +211,15 @@ export default function JudgingPage() {
       <h2 id="ava">Cómo lo aplicamos en AVA</h2>
       <p>Se puntúa con las mismas reglas de la FAI. Cada jornada elige un <b>perfil de juzgamiento</b> y el acta muestra siempre en qué difiere del reglamento:</p>
       <table className="rules-t">
-        <thead><tr><th>Tema</th><th>FAI estricto</th><th>Argentina (club y entrenamiento)</th></tr></thead>
+        <thead><tr><th>Tema</th><th>FAI estricto</th><th>Campeonato Argentino</th><th>Argentina (club y entrenamiento)</th></tr></thead>
         <tbody>
-          <tr><td>Firmas por salto</td><td>Dos jueces distintos (7.1.2)</td><td>Una</td></tr>
-          <tr><td>GPS de menos de 5 Hz o SEP alto</td><td>El juez valida o concede re-salto</td><td>Solo aviso: se puntúa igual (FlySight y Deep and Steep a 4 Hz quedan marcados)</td></tr>
-          <tr><td>Salida fuera de 3200–3353 m</td><td>El juez valida o concede re-salto</td><td>Solo aviso</td></tr>
-          <tr><td>Control de salidas</td><td>Flight Director a bordo</td><td>Cronómetro y cámara</td></tr>
+          <tr><td>Firmas por salto</td><td>Dos jueces distintos (7.1.2)</td><td>Una</td><td>Una</td></tr>
+          <tr><td>GPS mínimo</td><td>5 Hz (3.1.1)</td><td>4 Hz</td><td>5 Hz</td></tr>
+          <tr><td>GPS por debajo del mínimo o SEP alto</td><td>El juez valida o concede re-salto</td><td>El juez valida o concede re-salto</td><td>Solo aviso: se puntúa igual (FlySight y Deep and Steep a 4 Hz quedan marcados)</td></tr>
+          <tr><td>Salida fuera de 3200–3353 m</td><td>El juez valida o concede re-salto</td><td>El juez valida o concede re-salto</td><td>Solo aviso</td></tr>
+          <tr><td>Control de salidas</td><td>Flight Director a bordo</td><td>Reloj de salida</td><td>Reloj de salida</td></tr>
+          <tr><td>Rondas</td><td>3</td><td>2</td><td>Las que elija la jornada</td></tr>
+          <tr><td>Clasificación femenina y por equipos</td><td>Sí</td><td>No</td><td>Sí</td></tr>
         </tbody>
       </table>
       <ul>
