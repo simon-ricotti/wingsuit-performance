@@ -150,7 +150,7 @@ export function UploadForm({ event: ev, pilots: initialPilots, existing, ownPilo
           </div>
         )}
 
-        {error && <p className="error">{error}</p>}
+        {error && !(preview && 'error' in preview && preview.error === error) && <p className="error">{error}</p>}
         <div className="row"><button type="submit" disabled={!!busy || !file}>{busy ?? 'Guardar salto'}</button></div>
       </form>
 
